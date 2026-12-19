@@ -164,17 +164,26 @@ KARDASHEV/
 
 ### Development order
 
-1. Homepage
-2. About page
-3. Current Affairs listing
-4. Current Affairs article page
-5. Study Resources listing
-6. Individual resource page
-7. Videos page
-8. Individual video page
-9. Updates page
-10. Practice page
-11. Contact page
+1. Homepage (Implemented with placeholder content)
+2. About page (Implemented — placeholder educator details pending verification)
+3. Current Affairs listing (Implemented with illustrative placeholder content)
+4. Current Affairs article page (Implemented with illustrative placeholder content)
+5. Study Resources listing (Implemented with illustrative placeholder content)
+6. Individual resource page (Implemented with illustrative placeholder content)
+7. Videos page (Implemented with illustrative placeholder content)
+8. Individual video page (Implemented with illustrative placeholder content)
+9. Updates page (Implemented listing & detail pages with illustrative placeholder content)
+10. Practice page (Implemented listing & interactive quiz pages with illustrative placeholder content)
+11. Contact page (Implemented frontend validation demo; backend enquiry API & verified contact details pending)
+
+### Pending Verified Content (About Page)
+
+- [ ] Verified photograph of Satender Sir.
+- [ ] Educational qualifications.
+- [ ] Teaching experience.
+- [ ] Subjects taught.
+- [ ] Teaching philosophy and approach.
+- [ ] Educator-approved biography.
 
 ### Tasks
 
