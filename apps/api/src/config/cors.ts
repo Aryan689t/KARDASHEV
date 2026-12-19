@@ -17,4 +17,6 @@ export const corsOptions: CorsOptions = {
     callback(new Error(`Origin not allowed by CORS: ${origin}`));
   },
   credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
 };

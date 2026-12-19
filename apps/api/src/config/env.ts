@@ -18,7 +18,10 @@ const envSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((val) => (val && val.length > 0 ? val : undefined)),
+    .transform((val) => (val && val.length > 0 ? val : undefined))
+    .refine((val) => !val || z.string().url().safeParse(val).success, {
+      message: "SUPABASE_URL must be a valid URL",
+    }),
   SUPABASE_SERVICE_ROLE_KEY: z
     .string()
     .trim()
