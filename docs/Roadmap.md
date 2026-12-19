@@ -1,0 +1,466 @@
+# DEVELOPMENT_ROADMAP.md
+
+# Kardashev SK Academy UPSC — Development Roadmap
+
+**Project:** Kardashev SK Academy UPSC  
+**Repository:** `KARDASHEV`  
+**Status:** Planning  
+**Approach:** Phased development  
+**Architecture:** Next.js frontend + Express backend + Supabase
+
+---
+
+## 1. Development Philosophy
+
+The project will be developed as a modular monolith with independently deployed frontend and backend applications.
+
+The development process will follow these principles:
+
+1. Build the foundation before implementing features.
+2. Complete one functional module at a time.
+3. Keep the frontend, backend and database responsibilities separate.
+4. Use AI as a coding assistant, not as a replacement for understanding.
+5. Test each feature before moving to the next.
+6. Prioritize performance, security and maintainability from the beginning.
+7. Keep the first release focused on the actual needs of the academy.
+
+## 2. Project Phases
+
+| Phase | Focus | Expected outcome |
+|---|---|---|
+| 0 | Repository and environment setup | Development environment ready |
+| 1 | Project foundations | Frontend and backend running |
+| 2 | Database and authentication | Supabase integrated |
+| 3 | Public website | Main pages functional |
+| 4 | Backend APIs | Content APIs functional |
+| 5 | Admin dashboard | Educator can manage content |
+| 6 | Content management | Articles, PDFs, videos and updates publishable |
+| 7 | Practice module | Basic MCQ practice functional |
+| 8 | Performance and security | Production-ready quality |
+| 9 | Deployment | Website publicly accessible |
+
+---
+
+## Phase 0 — Repository and Environment Setup
+
+**Goal:** Prepare the existing `KARDASHEV` repository for development.
+
+### Tasks
+
+- [ ] Inspect the existing GitHub repository.
+- [ ] Clone the repository locally.
+- [ ] Decide the monorepo directory structure.
+- [ ] Initialize Git and configure `.gitignore`.
+- [ ] Create a root README.
+- [ ] Configure environment variable examples.
+- [ ] Create separate frontend and backend applications.
+
+### Proposed directory structure
+
+```text
+KARDASHEV/
+│
+├── apps/
+│   ├── web/                 # Next.js frontend
+│   └── api/                 # Express backend
+│
+├── docs/                    # Project documentation
+│   ├── PROJECT_REQUIREMENTS.md
+│   ├── PRODUCT_SPECIFICATION.md
+│   ├── TECH_STACK.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE_SCHEMA.md
+│   └── DEVELOPMENT_ROADMAP.md
+│
+├── .gitignore
+├── README.md
+└── package.json
+```
+
+### Completion criteria
+
+- Frontend and backend folders exist.
+- Both applications can run independently.
+- Git repository is connected correctly.
+- No secrets are committed to GitHub.
+
+---
+
+## Phase 1 — Project Foundations
+
+**Goal:** Establish the frontend and backend foundations.
+
+### Frontend
+
+- [ ] Initialize Next.js with TypeScript.
+- [ ] Configure Tailwind CSS.
+- [ ] Configure ESLint.
+- [ ] Install and configure shadcn/ui.
+- [ ] Set up Lucide icons.
+- [ ] Create the root layout.
+- [ ] Create a reusable component structure.
+- [ ] Set up public and admin route groups.
+
+### Backend
+
+- [ ] Initialize Node.js with TypeScript.
+- [ ] Set up Express.
+- [ ] Configure development scripts.
+- [ ] Configure environment variables.
+- [ ] Add CORS configuration.
+- [ ] Add JSON parsing middleware.
+- [ ] Add centralized error handling.
+- [ ] Add request logging.
+- [ ] Create `/api/health`.
+
+### Completion criteria
+
+- Next.js runs successfully.
+- Express runs successfully.
+- Frontend can communicate with the backend.
+- Health endpoint returns a successful response.
+- TypeScript compilation works in both applications.
+
+---
+
+## Phase 2 — Database and Authentication
+
+**Goal:** Connect the backend to Supabase and establish secure data access.
+
+### Tasks
+
+- [ ] Create Supabase project in Mumbai region if available.
+- [ ] Configure PostgreSQL.
+- [ ] Configure Supabase Auth.
+- [ ] Configure Supabase Storage.
+- [ ] Set up environment variables.
+- [ ] Implement database connection strategy.
+- [ ] Create initial database migrations.
+- [ ] Implement database tables from `DATABASE_SCHEMA.md`.
+- [ ] Configure Row Level Security policies.
+- [ ] Create educator and technical admin roles.
+- [ ] Test database connectivity.
+
+### Authentication
+
+- [ ] Implement admin login.
+- [ ] Verify Supabase JWT tokens in Express.
+- [ ] Implement authorization middleware.
+- [ ] Protect admin APIs.
+- [ ] Handle expired sessions.
+
+### Completion criteria
+
+- Backend connects to Supabase.
+- Admin can authenticate.
+- Unauthorized requests cannot access protected endpoints.
+- Database permissions are tested.
+
+---
+
+## Phase 3 — Public Website
+
+**Goal:** Build the actual academy website using realistic placeholder content initially.
+
+### Development order
+
+1. Homepage
+2. About page
+3. Current Affairs listing
+4. Current Affairs article page
+5. Study Resources listing
+6. Individual resource page
+7. Videos page
+8. Individual video page
+9. Updates page
+10. Practice page
+11. Contact page
+
+### Tasks
+
+- [ ] Implement responsive navigation.
+- [ ] Build reusable page layouts.
+- [ ] Build reusable content cards.
+- [ ] Add loading, empty and error states.
+- [ ] Add SEO metadata.
+- [ ] Optimize images and fonts.
+- [ ] Implement responsive layouts for mobile, tablet and desktop.
+
+### Completion criteria
+
+- All public routes render correctly.
+- Navigation works.
+- Pages work on mobile devices.
+- Content layouts are consistent.
+- No unnecessary client-side JavaScript is introduced.
+
+---
+
+## Phase 4 — Backend API Development
+
+**Goal:** Build the APIs that power the website.
+
+### API modules
+
+| Module | Responsibilities |
+|---|---|
+| Auth | Admin authentication and authorization |
+| Articles | Create, edit, publish and retrieve articles |
+| Categories | Manage content categories |
+| Resources | Manage study materials and PDFs |
+| Videos | Manage YouTube video metadata |
+| Updates | Manage UPSC and State PCS updates |
+| Quizzes | Manage questions and quizzes |
+| Enquiries | Receive and manage contact submissions |
+
+### Tasks
+
+- [ ] Establish REST API conventions.
+- [ ] Implement request validation using Zod.
+- [ ] Create controllers and service layers.
+- [ ] Implement database queries.
+- [ ] Add pagination and filtering.
+- [ ] Add consistent API response formats.
+- [ ] Add centralized error handling.
+- [ ] Test APIs using Postman or Bruno.
+
+### Completion criteria
+
+- Public APIs return published content only.
+- Admin APIs support authorized content management.
+- Invalid requests are rejected.
+- Pagination and filtering work correctly.
+
+---
+
+## Phase 5 — Admin Dashboard
+
+**Goal:** Allow Satender Sir to manage the academy without writing code.
+
+### Dashboard
+
+- [ ] Admin login page.
+- [ ] Dashboard overview.
+- [ ] Content statistics.
+- [ ] Recent content activity.
+- [ ] Navigation between management modules.
+
+### Content management
+
+- [ ] Article management.
+- [ ] Rich-text article editor using Tiptap.
+- [ ] Draft and published states.
+- [ ] Resource management.
+- [ ] Video management.
+- [ ] UPSC and PCS updates management.
+- [ ] Quiz management.
+- [ ] Enquiry management.
+
+### Completion criteria
+
+Satender Sir can log in, create content, edit it, save drafts and publish it without needing technical assistance.
+
+---
+
+## Phase 6 — Content Publishing Integration
+
+**Goal:** Connect the admin dashboard to the public website.
+
+### Tasks
+
+- [ ] Connect article editor to backend APIs.
+- [ ] Connect resource uploads to Supabase Storage.
+- [ ] Connect YouTube video metadata.
+- [ ] Connect exam updates.
+- [ ] Implement publishing and unpublishing.
+- [ ] Implement Next.js cache revalidation after publishing.
+- [ ] Add content previews.
+- [ ] Add success and failure feedback.
+
+### Completion criteria
+
+Publishing content through the dashboard makes it available on the public website without manually changing code or redeploying the entire application.
+
+---
+
+## Phase 7 — MCQ Practice Module
+
+**Goal:** Provide basic practice functionality for UPSC and State PCS students.
+
+### Tasks
+
+- [ ] Build quiz listing page.
+- [ ] Build quiz instructions page.
+- [ ] Implement question navigation.
+- [ ] Implement answer selection.
+- [ ] Implement submission.
+- [ ] Calculate scores on the backend.
+- [ ] Display results and explanations.
+- [ ] Support anonymous attempts without requiring student accounts.
+
+### Completion criteria
+
+Students can attempt a quiz, submit answers and view their results.
+
+---
+
+## Phase 8 — Performance, Security and Quality
+
+**Goal:** Ensure the website is reliable and fast for its Indian audience.
+
+### Performance
+
+- [ ] Use Server Components by default.
+- [ ] Use static generation and ISR where appropriate.
+- [ ] Optimize image sizes and formats.
+- [ ] Use lazy-loaded YouTube embeds.
+- [ ] Avoid unnecessary API requests.
+- [ ] Implement pagination.
+- [ ] Minimize JavaScript sent to browsers.
+- [ ] Test production builds.
+- [ ] Measure Core Web Vitals.
+
+### Security
+
+- [ ] Verify JWT tokens on protected routes.
+- [ ] Enforce backend authorization.
+- [ ] Configure database RLS.
+- [ ] Validate all user inputs.
+- [ ] Add rate limiting.
+- [ ] Protect secrets and API credentials.
+- [ ] Add spam protection to contact forms.
+- [ ] Review file upload restrictions.
+
+### Testing
+
+- [ ] Unit tests for important services.
+- [ ] API integration tests.
+- [ ] Playwright tests for critical user flows.
+- [ ] Mobile responsiveness testing.
+- [ ] Lighthouse audits.
+
+### Target performance metrics
+
+| Metric | Target |
+|---|---:|
+| Largest Contentful Paint | ≤ 2.5 seconds |
+| Interaction to Next Paint | ≤ 200 ms |
+| Cumulative Layout Shift | ≤ 0.1 |
+| Lighthouse performance | 90+ |
+
+These are targets to measure and improve, not guaranteed outcomes.
+
+---
+
+## Phase 9 — Deployment
+
+**Goal:** Make the academy website publicly accessible.
+
+### Tasks
+
+- [ ] Deploy Next.js frontend on Vercel.
+- [ ] Deploy Express backend on a suitable Node.js host.
+- [ ] Configure production environment variables.
+- [ ] Connect production Supabase project.
+- [ ] Configure CORS and allowed origins.
+- [ ] Configure custom domain.
+- [ ] Configure HTTPS.
+- [ ] Configure production database migrations.
+- [ ] Test admin login.
+- [ ] Test article publishing.
+- [ ] Test PDF uploads.
+- [ ] Test videos and quizzes.
+- [ ] Run final performance checks.
+
+### Completion criteria
+
+- Public website is live.
+- Admin dashboard works.
+- Content publishing works.
+- Database and storage work in production.
+- Critical user flows pass testing.
+
+---
+
+## 3. Suggested Milestones
+
+| Milestone | Deliverable |
+|---|---|
+| M1 | Repository and development environment ready |
+| M2 | Frontend, backend and database connected |
+| M3 | Public website structure completed |
+| M4 | Backend APIs completed |
+| M5 | Admin dashboard completed |
+| M6 | Content publishing workflow completed |
+| M7 | MCQ practice completed |
+| M8 | Testing and optimization completed |
+| M9 | Production launch |
+
+Milestones should be based on completed functionality rather than fixed calendar dates.
+
+---
+
+## 4. Recommended Development Workflow
+
+For every feature, follow this sequence:
+
+1. Understand the requirement.
+2. Identify which application and database tables are involved.
+3. Plan the implementation.
+4. Write the API contract if backend functionality is needed.
+5. Implement the backend.
+6. Test the backend independently.
+7. Implement the frontend.
+8. Connect frontend and backend.
+9. Test the complete user flow.
+10. Update documentation.
+
+Do not generate an entire application in one AI prompt.
+
+Use small, understandable tasks. Review generated code, run it, debug it and explain the implementation back to yourself before moving forward.
+
+---
+
+## 5. Learning Objectives
+
+This project should help develop practical engineering skills in:
+
+- Next.js and React architecture.
+- TypeScript.
+- REST API design.
+- Express middleware and backend architecture.
+- PostgreSQL and relational database design.
+- Authentication and authorization.
+- File uploads and cloud storage.
+- API validation and error handling.
+- Performance optimization.
+- Testing and deployment.
+- Git and collaborative development practices.
+
+---
+
+## 6. MVP Release Boundary
+
+The first release is complete when:
+
+- The public academy website is accessible.
+- Students can read current-affairs articles.
+- Students can access study resources.
+- Students can watch embedded YouTube videos.
+- Students can view important UPSC and PCS updates.
+- Students can attempt basic MCQ quizzes.
+- Satender Sir can manage and publish content through an admin dashboard.
+- Aryan can maintain the technical infrastructure.
+- The website meets its basic performance and security requirements.
+
+Paid courses, student accounts, subscriptions, payment gateways, advanced analytics and LMS functionality remain outside the initial MVP.
+
+---
+
+## 7. Final Development Principle
+
+**Build Kardashev as a real product, not a collection of generated pages.**
+
+Every feature must have a clear purpose, a defined data flow, a working implementation and a testable outcome.
+
+The objective is not just to launch a website. It is to build a reliable platform that the academy can continue using and expanding.
