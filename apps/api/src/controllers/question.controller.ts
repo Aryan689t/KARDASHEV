@@ -127,10 +127,40 @@ export function createQuestionController(
 
     async remove(req: Request, res: Response, next: NextFunction) {
       try {
-        await service.deleteQuestion(String(req.params.id));
+        await (service.deleteQuestion as (id: string, actorId?: string) => Promise<unknown>)(
+          String(req.params.id),
+          req.auth?.userId
+        );
         res.status(200).json({
           success: true,
-          data: { deleted: true },
+          data: { deleted: true, archived: true },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restore(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreQuestion) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Restore not supported.");
+        }
+        const question = await service.restoreQuestion(String(req.params.id));
+        res.status(200).json({ success: true, data: question });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async permanentRemove(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.permanentDeleteQuestion) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Permanent delete not supported.");
+        }
+        await service.permanentDeleteQuestion(String(req.params.id));
+        res.status(200).json({
+          success: true,
+          data: { permanentlyDeleted: true },
         });
       } catch (error) {
         next(error);

@@ -8,6 +8,25 @@ export interface UploadedPdfDto {
   originalFileName: string;
   mimeType: "application/pdf";
   fileSize: number;
+  sha256Checksum?: string;
+}
+
+export interface ResourceVersionDto {
+  id: string;
+  resourceId: string;
+  versionNumber: number;
+  filePath: string;
+  fileName: string;
+  fileType: ResourceFileType;
+  fileSize: number | null;
+  sha256Checksum: string | null;
+  isActive: boolean;
+  downloadUrl: string | null;
+  uploader: {
+    id: string;
+    fullName: string;
+  };
+  createdAt: string;
 }
 
 export interface PublishedResourceSummaryDto {
@@ -53,6 +72,8 @@ export interface AdminResourceDto {
   status: PublishStatus;
   uploadedBy: string;
   publishedAt: string | null;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   createdAt: string;
   updatedAt: string;
   uploader: {

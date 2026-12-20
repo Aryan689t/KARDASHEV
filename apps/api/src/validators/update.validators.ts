@@ -1,6 +1,6 @@
 import { PublishStatus } from "@prisma/client";
 import { z } from "zod";
-import { paginationQuerySchema, slugSchema } from "./common.validators";
+import { deletedViewSchema, paginationQuerySchema, slugSchema } from "./common.validators";
 
 export function isSafeHttpUrl(value: string): boolean {
   try {
@@ -73,6 +73,7 @@ export const listAdminUpdatesQuerySchema = paginationQuerySchema.extend({
   status: z.nativeEnum(PublishStatus).optional(),
   categoryId: z.string().uuid().optional(),
   q: z.string().trim().min(1).max(200).optional(),
+  deletedView: deletedViewSchema.optional(),
 });
 
 export const createUpdateBodySchema = z.object({

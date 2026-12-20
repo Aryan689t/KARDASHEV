@@ -482,3 +482,12 @@ Paid courses, student accounts, subscriptions, payment gateways, advanced analyt
 Every feature must have a clear purpose, a defined data flow, a working implementation and a testable outcome.
 
 The objective is not just to launch a website. It is to build a reliable platform that the academy can continue using and expanding.
+
+---
+
+## Completed Data Protection & Disaster Recovery Milestone
+
+- [x] CMS soft-deletion / archival (`deletedAt`, `deletedBy`), restore (with slug-conflict resolution), and permanent-delete confirmation across Articles, Resources, Videos, Updates, Questions, and Quizzes.
+- [x] Resource PDF versioning (`resource_versions` table, SHA-256 checksums, transactional replacement rollback, and version restoration).
+- [x] Independent PDF backup worker (`Cloudflare R2` / S3-compatible via `@aws-sdk/client-s3`), `backup_jobs` & `backup_manifests` tracking, `/admin/backups` UI, and `docs/DISASTER_RECOVERY.md`.
+- [ ] Apply additive migration `20261221013000_data_protection_backup_versioning` to Supabase (`npx prisma migrate deploy`) and configure Cloudflare R2 & Render Cron credentials before production launch.

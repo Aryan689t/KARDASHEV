@@ -135,6 +135,7 @@ export async function listAdminQuestions(
     difficulty?: QuestionDifficulty;
     categoryId?: string;
     q?: string;
+    deletedView?: "active" | "archived" | "all";
   }
 ): Promise<PaginatedResult<AdminQuestionDto>> {
   const sp = new URLSearchParams();
@@ -144,6 +145,7 @@ export async function listAdminQuestions(
   if (params.difficulty) sp.set("difficulty", params.difficulty);
   if (params.categoryId) sp.set("categoryId", params.categoryId);
   if (params.q) sp.set("q", params.q);
+  if (params.deletedView) sp.set("deletedView", params.deletedView);
 
   const qs = sp.toString();
   const res = await fetch(

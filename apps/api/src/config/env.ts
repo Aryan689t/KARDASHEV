@@ -74,6 +74,48 @@ const envSchema = z.object({
     .min(0)
     .max(1)
     .default(0.1),
+  BACKUP_PROVIDER: z
+    .enum(["cloudflare_r2", "s3_compatible"])
+    .optional(),
+  BACKUP_BUCKET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
+  BACKUP_ENDPOINT: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined))
+    .refine((val) => !val || z.string().url().safeParse(val).success, {
+      message: "BACKUP_ENDPOINT must be a valid URL",
+    }),
+  BACKUP_REGION: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : "auto")),
+  BACKUP_ACCESS_KEY_ID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
+  BACKUP_SECRET_ACCESS_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
+  BACKUP_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(3650)
+    .default(30),
+  BACKUP_CRON_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
 });
 
 const parsed = envSchema.safeParse(process.env);

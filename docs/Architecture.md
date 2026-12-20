@@ -806,3 +806,4 @@ The goal is not to build the most complicated architecture. The goal is to build
 - **Database:** Supabase Pro daily automated backups (minimum 7-day retention) plus a weekly manual `pg_dump` stored encrypted offline before major releases/migrations.
 - **Storage (`study-resources`):** Maintain an encrypted local/cloud mirror of all published PDFs (or enable periodic bucket sync) before publishing.
 - **Pre-Launch Verification:** Verify Supabase plan & backup status in Dashboard, test restoring a `pg_dump` to a scratch database, verify `GET /api/v1/health` after restore, and confirm all Render secrets are recorded in a password manager.
+- **Full Runbook:** See [DISASTER_RECOVERY.md](file:///c:/Projects/KARDASHEV/docs/DISASTER_RECOVERY.md) for the complete backup worker architecture, Cloudflare R2 configuration, RPO/RTO targets, and step-by-step recovery procedures.

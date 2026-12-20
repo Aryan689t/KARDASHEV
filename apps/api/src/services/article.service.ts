@@ -1,6 +1,7 @@
 import type { Prisma, PublishStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
+import { resolveRestoredSlug } from "../utils/archival";
 import { mapPrismaError } from "../utils/prismaErrors";
 import { hasMeaningfulTiptapContent } from "../validators/article.validators";
 
@@ -18,6 +19,7 @@ export interface ListAdminArticlesOptions {
   status?: PublishStatus;
   categoryId?: string;
   q?: string;
+  deletedView?: "active" | "archived" | "all";
 }
 
 export interface CreateArticleInput {
@@ -91,6 +93,7 @@ export const articleService = {
   async listPublishedArticles(options: ListPublicArticlesOptions) {
     const where: Prisma.ArticleWhereInput = {
       status: "published",
+      deletedAt: null,
       ...(options.category
         ? {
             categories: {
@@ -159,6 +162,7 @@ export const articleService = {
       where: {
         slug,
         status: "published",
+        deletedAt: null,
       },
       select: {
         id: true,
@@ -191,7 +195,15 @@ export const articleService = {
   },
 
   async listAdminArticles(options: ListAdminArticlesOptions) {
+    const deletedFilter: Prisma.ArticleWhereInput =
+      options.deletedView === "archived"
+        ? { deletedAt: { not: null } }
+        : options.deletedView === "all"
+          ? {}
+          : { deletedAt: null };
+
     const where: Prisma.ArticleWhereInput = {
+      ...deletedFilter,
       ...(options.status ? { status: options.status } : {}),
       ...(options.categoryId
         ? {
@@ -350,6 +362,14 @@ export const articleService = {
       );
     }
 
+    if (existing.deletedAt) {
+      throw new AppError(
+        409,
+        "ARTICLE_ARCHIVED",
+        "Restore this archived article before publishing."
+      );
+    }
+
     if (existing.categories.length === 0) {
       throw new AppError(
         400,
@@ -406,14 +426,78 @@ export const articleService = {
     });
   },
 
-  async deleteArticle(id: string) {
+  async deleteArticle(id: string, actorId?: string) {
     const existing = await prisma.article.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
+    }
+
+    if (existing.deletedAt) {
+      return existing;
+    }
+
+    return prisma.article.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: actorId ?? null,
+        status: "archived",
+      },
+      include: articleInclude,
+    });
+  },
+
+  async restoreArticle(id: string) {
+    const existing = await prisma.article.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
+    }
+
+    const restoredSlug = await resolveRestoredSlug(
+      existing.slug,
+      async (candidate) => {
+        const conflict = await prisma.article.findFirst({
+          where: { slug: candidate, id: { not: id } },
+          select: { id: true },
+        });
+        return Boolean(conflict);
+      }
+    );
+
+    return prisma.article.update({
+      where: { id },
+      data: {
+        slug: restoredSlug,
+        deletedAt: null,
+        deletedBy: null,
+        status: "draft",
+      },
+      include: articleInclude,
+    });
+  },
+
+  async permanentDeleteArticle(id: string) {
+    const existing = await prisma.article.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
+    }
+    if (!existing.deletedAt) {
+      throw new AppError(
+        409,
+        "ARCHIVE_REQUIRED_BEFORE_PERMANENT_DELETE",
+        "Move this article to archive before permanently deleting it."
+      );
     }
 
     await prisma.article.delete({ where: { id } });
   },
 };
 
-export type ArticleService = typeof articleService;
+export type ArticleService = Omit<
+  typeof articleService,
+  "deleteArticle" | "restoreArticle" | "permanentDeleteArticle"
+> & {
+  deleteArticle: (id: string, actorId?: string) => Promise<unknown>;
+  restoreArticle?: typeof articleService.restoreArticle;
+  permanentDeleteArticle?: typeof articleService.permanentDeleteArticle;
+};

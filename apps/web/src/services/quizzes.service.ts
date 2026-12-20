@@ -118,6 +118,7 @@ export async function listAdminQuizzes(
     status?: PublishStatus;
     categoryId?: string;
     q?: string;
+    deletedView?: "active" | "archived" | "all";
   }
 ): Promise<PaginatedResult<AdminQuizDto>> {
   const sp = new URLSearchParams();
@@ -126,6 +127,7 @@ export async function listAdminQuizzes(
   if (params.status) sp.set("status", params.status);
   if (params.categoryId) sp.set("categoryId", params.categoryId);
   if (params.q) sp.set("q", params.q);
+  if (params.deletedView) sp.set("deletedView", params.deletedView);
 
   const qs = sp.toString();
   const res = await fetch(

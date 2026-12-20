@@ -68,6 +68,8 @@ function createInMemoryUpdatesApp() {
     status: u.status,
     createdBy: u.createdBy,
     publishedAt: u.publishedAt,
+    deletedAt: null,
+    deletedBy: null,
     createdAt: u.createdAt,
     updatedAt: u.updatedAt,
     creator: { id: u.createdBy, fullName: "Satender Sir" },

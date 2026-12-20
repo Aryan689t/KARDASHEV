@@ -1,6 +1,6 @@
 import { PublishStatus } from "@prisma/client";
 import { z } from "zod";
-import { paginationQuerySchema, slugSchema } from "./common.validators";
+import { deletedViewSchema, paginationQuerySchema, slugSchema } from "./common.validators";
 
 const ALLOWED_TIPTAP_NODES = new Set([
   "doc",
@@ -87,6 +87,7 @@ export const listAdminArticlesQuerySchema = paginationQuerySchema.extend({
   status: z.nativeEnum(PublishStatus).optional(),
   categoryId: z.string().uuid("categoryId must be a valid UUID.").optional(),
   q: z.string().trim().max(200).optional(),
+  deletedView: deletedViewSchema.optional(),
 });
 
 export const createArticleBodySchema = z.object({

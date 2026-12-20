@@ -9,6 +9,7 @@ import type {
   PublishedResourceDetailDto,
   PublishedResourceSummaryDto,
   ResourceFileType,
+  ResourceVersionDto,
   UploadedPdfDto,
 } from "@/types/resources";
 
@@ -126,6 +127,7 @@ export async function listAdminResources(
     categoryId?: string;
     fileType?: ResourceFileType;
     q?: string;
+    deletedView?: "active" | "archived" | "all";
   }
 ): Promise<PaginatedResult<AdminResourceDto>> {
   const sp = new URLSearchParams();
@@ -135,6 +137,7 @@ export async function listAdminResources(
   if (params.categoryId) sp.set("categoryId", params.categoryId);
   if (params.fileType) sp.set("fileType", params.fileType);
   if (params.q) sp.set("q", params.q);
+  if (params.deletedView) sp.set("deletedView", params.deletedView);
 
   const qs = sp.toString();
   const res = await fetch(
@@ -169,6 +172,7 @@ export interface UpsertResourcePayload {
   fileName?: string;
   fileType: ResourceFileType;
   fileSize?: number;
+  sha256Checksum?: string;
   categoryIds: string[];
 }
 
@@ -251,4 +255,64 @@ export async function deleteAdminResource(
     headers: authHeaders(accessToken),
   });
   await parseApiResponse<{ deleted: boolean }>(res);
+}
+
+export async function restoreAdminResource(
+  accessToken: string,
+  id: string
+): Promise<AdminResourceDto> {
+  const res = await fetch(
+    getApiUrl(`/resources/${encodeURIComponent(id)}/restore`),
+    {
+      method: "POST",
+      headers: authHeaders(accessToken),
+    }
+  );
+  return parseApiResponse<AdminResourceDto>(res);
+}
+
+export async function permanentDeleteAdminResource(
+  accessToken: string,
+  id: string
+): Promise<void> {
+  const res = await fetch(
+    getApiUrl(`/resources/${encodeURIComponent(id)}/permanent`),
+    {
+      method: "DELETE",
+      headers: authHeaders(accessToken),
+    }
+  );
+  await parseApiResponse<{ permanentlyDeleted: boolean }>(res);
+}
+
+export async function listAdminResourceVersions(
+  accessToken: string,
+  resourceId: string
+): Promise<ResourceVersionDto[]> {
+  const res = await fetch(
+    getApiUrl(`/resources/${encodeURIComponent(resourceId)}/versions`),
+    {
+      headers: authHeaders(accessToken),
+      cache: "no-store",
+    }
+  );
+  const data = await parseApiResponse<{ items: ResourceVersionDto[] }>(res);
+  return data.items;
+}
+
+export async function restoreAdminResourceVersion(
+  accessToken: string,
+  resourceId: string,
+  versionId: string
+): Promise<AdminResourceDto> {
+  const res = await fetch(
+    getApiUrl(
+      `/resources/${encodeURIComponent(resourceId)}/versions/${encodeURIComponent(versionId)}/restore`
+    ),
+    {
+      method: "POST",
+      headers: authHeaders(accessToken),
+    }
+  );
+  return parseApiResponse<AdminResourceDto>(res);
 }

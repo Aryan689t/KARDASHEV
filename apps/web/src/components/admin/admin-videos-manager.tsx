@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { Plus, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { AdminArchiveTabs } from "@/components/admin/admin-archive-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  permanentDeleteCmsItem,
+  restoreCmsItem,
+  type DeletedViewMode,
+} from "@/services/archival.service";
 import {
   deleteAdminVideo,
   listAdminVideoCategories,
@@ -32,6 +38,7 @@ export function AdminVideosManager() {
 
   const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [deletedView, setDeletedView] = useState<DeletedViewMode>("active");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -68,6 +75,7 @@ export function AdminVideosManager() {
           status: statusFilter || undefined,
           categoryId: categoryFilter || undefined,
           q: searchQuery || undefined,
+          deletedView,
         }),
         listAdminVideoCategories(token),
       ]);
@@ -79,7 +87,7 @@ export function AdminVideosManager() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, categoryFilter, searchQuery]);
+  }, [page, statusFilter, categoryFilter, searchQuery, deletedView]);
 
   useEffect(() => {
     void fetchVideos();
@@ -112,7 +120,7 @@ export function AdminVideosManager() {
 
   async function handleDelete(video: AdminVideoDto) {
     const confirmed = window.confirm(
-      `Delete "${video.title}"? This action cannot be undone.`
+      `Move "${video.title}" to Archive / Trash? You can restore it later.`
     );
     if (!confirmed) return;
 
@@ -122,10 +130,55 @@ export function AdminVideosManager() {
     try {
       const token = await getAccessToken();
       await deleteAdminVideo(token, video.id);
-      setFeedback(`"${video.title}" deleted.`);
+      setFeedback(`"${video.title}" moved to archive.`);
       await fetchVideos();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete video.");
+      setError(err instanceof Error ? err.message : "Failed to archive video.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRestore(video: AdminVideoDto) {
+    setBusyId(video.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      const restored = await restoreCmsItem<AdminVideoDto>(
+        "/videos",
+        token,
+        video.id
+      );
+      setFeedback(`"${restored.title}" restored as draft.`);
+      await fetchVideos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to restore video.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePermanentDelete(video: AdminVideoDto) {
+    const confirmed = window.confirm(
+      `Permanently delete "${video.title}"? This CANNOT be undone.`
+    );
+    if (!confirmed) return;
+
+    setBusyId(video.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      await permanentDeleteCmsItem("/videos", token, video.id);
+      setFeedback(`"${video.title}" permanently deleted.`);
+      await fetchVideos();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to permanently delete video."
+      );
     } finally {
       setBusyId(null);
     }
@@ -273,6 +326,13 @@ export function AdminVideosManager() {
         </form>
 
         <div className="flex flex-wrap gap-3">
+          <AdminArchiveTabs
+            value={deletedView}
+            onChange={(next) => {
+              setPage(1);
+              setDeletedView(next);
+            }}
+          />
           <select
             aria-label="Filter by status"
             value={statusFilter}
@@ -388,37 +448,74 @@ export function AdminVideosManager() {
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/admin/videos/${video.id}/edit`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Edit
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handlePublishToggle(video)}
-                        >
-                          {video.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handleDelete(video)}
-                          aria-label={`Delete ${video.title}`}
-                          className="text-red-700 hover:bg-red-50 hover:text-red-800"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
+                        {deletedView === "archived" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleRestore(video)}
+                            >
+                              <RotateCcw
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Restore</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handlePermanentDelete(video)}
+                              aria-label={`Permanently delete ${video.title}`}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              href={`/admin/videos/${video.id}/edit`}
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              Edit
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handlePublishToggle(video)}
+                            >
+                              {video.status === "published"
+                                ? "Unpublish"
+                                : "Publish"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleDelete(video)}
+                              aria-label={`Archive ${video.title}`}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

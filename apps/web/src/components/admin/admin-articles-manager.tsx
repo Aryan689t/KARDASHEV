@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { AdminArchiveTabs } from "@/components/admin/admin-archive-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  permanentDeleteCmsItem,
+  restoreCmsItem,
+  type DeletedViewMode,
+} from "@/services/archival.service";
 import {
   deleteAdminArticle,
   listAdminArticleCategories,
@@ -31,6 +37,7 @@ export function AdminArticlesManager() {
 
   const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [deletedView, setDeletedView] = useState<DeletedViewMode>("active");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -63,6 +70,7 @@ export function AdminArticlesManager() {
           status: statusFilter || undefined,
           categoryId: categoryFilter || undefined,
           q: searchQuery || undefined,
+          deletedView,
         }),
         listAdminArticleCategories(token),
       ]);
@@ -76,7 +84,7 @@ export function AdminArticlesManager() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, categoryFilter, searchQuery]);
+  }, [page, statusFilter, categoryFilter, searchQuery, deletedView]);
 
   useEffect(() => {
     void fetchArticles();
@@ -109,7 +117,7 @@ export function AdminArticlesManager() {
 
   async function handleDelete(article: AdminArticleDto) {
     const confirmed = window.confirm(
-      `Delete "${article.title}"? This action cannot be undone.`
+      `Move "${article.title}" to Archive / Trash? You can restore it later.`
     );
     if (!confirmed) return;
 
@@ -119,11 +127,58 @@ export function AdminArticlesManager() {
     try {
       const token = await getAccessToken();
       await deleteAdminArticle(token, article.id);
-      setFeedback(`"${article.title}" deleted.`);
+      setFeedback(`"${article.title}" moved to archive.`);
       await fetchArticles();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to delete article."
+        err instanceof Error ? err.message : "Failed to archive article."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRestore(article: AdminArticleDto) {
+    setBusyId(article.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      const restored = await restoreCmsItem<AdminArticleDto>(
+        "/articles",
+        token,
+        article.id
+      );
+      setFeedback(`"${restored.title}" restored as draft.`);
+      await fetchArticles();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to restore article."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePermanentDelete(article: AdminArticleDto) {
+    const confirmed = window.confirm(
+      `Permanently delete "${article.title}"? This CANNOT be undone.`
+    );
+    if (!confirmed) return;
+
+    setBusyId(article.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      await permanentDeleteCmsItem("/articles", token, article.id);
+      setFeedback(`"${article.title}" permanently deleted.`);
+      await fetchArticles();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to permanently delete article."
       );
     } finally {
       setBusyId(null);
@@ -178,7 +233,15 @@ export function AdminArticlesManager() {
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <AdminArchiveTabs
+            value={deletedView}
+            onChange={(next) => {
+              setPage(1);
+              setDeletedView(next);
+            }}
+          />
+
           <select
             aria-label="Filter by status"
             value={statusFilter}
@@ -294,37 +357,74 @@ export function AdminArticlesManager() {
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/admin/current-affairs/${article.id}/edit`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Edit
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handlePublishToggle(article)}
-                        >
-                          {article.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handleDelete(article)}
-                          aria-label={`Delete ${article.title}`}
-                          className="text-red-700 hover:bg-red-50 hover:text-red-800"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
+                        {deletedView === "archived" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleRestore(article)}
+                            >
+                              <RotateCcw
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Restore</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handlePermanentDelete(article)}
+                              aria-label={`Permanently delete ${article.title}`}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              href={`/admin/current-affairs/${article.id}/edit`}
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              Edit
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handlePublishToggle(article)}
+                            >
+                              {article.status === "published"
+                                ? "Unpublish"
+                                : "Publish"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleDelete(article)}
+                              aria-label={`Archive ${article.title}`}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

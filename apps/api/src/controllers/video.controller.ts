@@ -116,10 +116,40 @@ export function createVideoController(
 
     async remove(req: Request, res: Response, next: NextFunction) {
       try {
-        await service.deleteVideo(String(req.params.id));
+        await (service.deleteVideo as (id: string, actorId?: string) => Promise<unknown>)(
+          String(req.params.id),
+          req.auth?.userId
+        );
         res.status(200).json({
           success: true,
-          data: { deleted: true },
+          data: { deleted: true, archived: true },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restore(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreVideo) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Restore not supported.");
+        }
+        const video = await service.restoreVideo(String(req.params.id));
+        res.status(200).json({ success: true, data: video });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async permanentRemove(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.permanentDeleteVideo) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Permanent delete not supported.");
+        }
+        await service.permanentDeleteVideo(String(req.params.id));
+        res.status(200).json({
+          success: true,
+          data: { permanentlyDeleted: true },
         });
       } catch (error) {
         next(error);

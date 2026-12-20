@@ -121,10 +121,40 @@ export function createArticleController(
 
     async remove(req: Request, res: Response, next: NextFunction) {
       try {
-        await service.deleteArticle(String(req.params.id));
+        await service.deleteArticle(
+          String(req.params.id),
+          req.auth?.userId
+        );
         res.status(200).json({
           success: true,
-          data: { deleted: true },
+          data: { deleted: true, archived: true },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restore(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreArticle) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Restore not supported.");
+        }
+        const article = await service.restoreArticle(String(req.params.id));
+        res.status(200).json({ success: true, data: article });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async permanentRemove(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.permanentDeleteArticle) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Permanent delete not supported.");
+        }
+        await service.permanentDeleteArticle(String(req.params.id));
+        res.status(200).json({
+          success: true,
+          data: { permanentlyDeleted: true },
         });
       } catch (error) {
         next(error);

@@ -631,6 +631,7 @@ At the time of writing:
 - [x] Backend initialized.
 - [x] Database configured.
 - [x] Development started.
+- [x] Data protection, soft-deletion archival, PDF versioning, and independent PDF backup system implemented (`docs/DISASTER_RECOVERY.md`).
 
 ### Pending Product Decisions
 

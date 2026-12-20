@@ -5,7 +5,7 @@ import {
   isSafeStoragePath,
   MAX_PDF_UPLOAD_BYTES,
 } from "../services/storage.service";
-import { paginationQuerySchema, slugSchema } from "./common.validators";
+import { deletedViewSchema, paginationQuerySchema, slugSchema } from "./common.validators";
 
 export const ALLOWED_RESOURCE_FILE_TYPES = [
   "text/uri-list",
@@ -26,6 +26,11 @@ const resourceFilePathSchema = z
     "Resource path must be a valid http(s) URL or a safe PDF storage path."
   );
 
+export const restoreResourceVersionParamsSchema = z.object({
+  id: z.string().uuid("Invalid resource ID."),
+  versionId: z.string().uuid("Invalid version ID."),
+});
+
 export const listPublicResourcesQuerySchema = paginationQuerySchema.extend({
   category: slugSchema.optional(),
   fileType: z.enum(ALLOWED_RESOURCE_FILE_TYPES).optional(),
@@ -38,6 +43,7 @@ export const listAdminResourcesQuerySchema = paginationQuerySchema.extend({
   categoryId: z.string().uuid("categoryId must be a valid UUID.").optional(),
   fileType: z.enum(ALLOWED_RESOURCE_FILE_TYPES).optional(),
   q: z.string().trim().max(200).optional(),
+  deletedView: deletedViewSchema.optional(),
 });
 
 export const createResourceBodySchema = z.object({
@@ -62,6 +68,11 @@ export const createResourceBodySchema = z.object({
     .positive()
     .max(MAX_PDF_UPLOAD_BYTES)
     .optional(),
+  sha256Checksum: z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9]{64}$/i, "sha256Checksum must be a 64-character hex string.")
+    .optional(),
   categoryIds: z
     .array(z.string().uuid("Each categoryId must be a valid UUID."))
     .max(10)
@@ -82,6 +93,11 @@ export const updateResourceBodySchema = z
       .int()
       .positive()
       .max(MAX_PDF_UPLOAD_BYTES)
+      .optional(),
+    sha256Checksum: z
+      .string()
+      .trim()
+      .regex(/^[a-f0-9]{64}$/i, "sha256Checksum must be a 64-character hex string.")
       .optional(),
     categoryIds: z
       .array(z.string().uuid("Each categoryId must be a valid UUID."))

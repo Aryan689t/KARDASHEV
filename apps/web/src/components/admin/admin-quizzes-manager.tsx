@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { AdminArchiveTabs } from "@/components/admin/admin-archive-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  permanentDeleteCmsItem,
+  restoreCmsItem,
+  type DeletedViewMode,
+} from "@/services/archival.service";
 import {
   deleteAdminQuiz,
   listAdminQuizCategories,
@@ -31,6 +37,7 @@ export function AdminQuizzesManager() {
 
   const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [deletedView, setDeletedView] = useState<DeletedViewMode>("active");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -63,6 +70,7 @@ export function AdminQuizzesManager() {
           status: statusFilter || undefined,
           categoryId: categoryFilter || undefined,
           q: searchQuery || undefined,
+          deletedView,
         }),
         listAdminQuizCategories(token),
       ]);
@@ -76,7 +84,7 @@ export function AdminQuizzesManager() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, categoryFilter, searchQuery]);
+  }, [page, statusFilter, categoryFilter, searchQuery, deletedView]);
 
   useEffect(() => {
     void fetchQuizzes();
@@ -109,7 +117,7 @@ export function AdminQuizzesManager() {
 
   async function handleDelete(item: AdminQuizDto) {
     const confirmed = window.confirm(
-      `Delete "${item.title}"? This action cannot be undone.`
+      `Move "${item.title}" to Archive / Trash? Existing student attempts will be preserved and you can restore this test later.`
     );
     if (!confirmed) return;
 
@@ -119,11 +127,58 @@ export function AdminQuizzesManager() {
     try {
       const token = await getAccessToken();
       await deleteAdminQuiz(token, item.id);
-      setFeedback(`"${item.title}" deleted.`);
+      setFeedback(`"${item.title}" moved to archive.`);
       await fetchQuizzes();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to delete mock test."
+        err instanceof Error ? err.message : "Failed to archive mock test."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRestore(item: AdminQuizDto) {
+    setBusyId(item.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      const restored = await restoreCmsItem<AdminQuizDto>(
+        "/quizzes",
+        token,
+        item.id
+      );
+      setFeedback(`"${restored.title}" restored as draft.`);
+      await fetchQuizzes();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to restore mock test."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePermanentDelete(item: AdminQuizDto) {
+    const confirmed = window.confirm(
+      `Permanently delete "${item.title}"? This CANNOT be undone.`
+    );
+    if (!confirmed) return;
+
+    setBusyId(item.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      await permanentDeleteCmsItem("/quizzes", token, item.id);
+      setFeedback(`"${item.title}" permanently deleted.`);
+      await fetchQuizzes();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to permanently delete mock test."
       );
     } finally {
       setBusyId(null);
@@ -180,6 +235,13 @@ export function AdminQuizzesManager() {
         </form>
 
         <div className="flex flex-wrap gap-3">
+          <AdminArchiveTabs
+            value={deletedView}
+            onChange={(next) => {
+              setPage(1);
+              setDeletedView(next);
+            }}
+          />
           <select
             aria-label="Filter by status"
             value={statusFilter}
@@ -308,42 +370,80 @@ export function AdminQuizzesManager() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-2">
-                        <Link
-                          href={`/admin/quizzes/${item.id}/edit`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Edit
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => void handlePublishToggle(item)}
-                        >
-                          {item.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy || item._count.attempts > 0}
-                          aria-label={`Delete ${item.title}`}
-                          title={
-                            item._count.attempts > 0
-                              ? "Cannot delete a mock test with recorded attempts"
-                              : "Delete mock test"
-                          }
-                          onClick={() => void handleDelete(item)}
-                          className="text-red-700 hover:bg-red-50 hover:text-red-800"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
+                        {deletedView === "archived" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handleRestore(item)}
+                            >
+                              <RotateCcw
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Restore</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy || item._count.attempts > 0}
+                              aria-label={`Permanently delete ${item.title}`}
+                              title={
+                                item._count.attempts > 0
+                                  ? "Cannot permanently delete a mock test with recorded attempts"
+                                  : "Permanently delete mock test"
+                              }
+                              onClick={() => void handlePermanentDelete(item)}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              href={`/admin/quizzes/${item.id}/edit`}
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              Edit
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handlePublishToggle(item)}
+                            >
+                              {item.status === "published"
+                                ? "Unpublish"
+                                : "Publish"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              aria-label={`Archive ${item.title}`}
+                              title="Move mock test to archive (preserves recorded attempts)"
+                              onClick={() => void handleDelete(item)}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

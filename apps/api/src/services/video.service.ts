@@ -1,6 +1,7 @@
 import type { Prisma, PublishStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
+import { resolveRestoredSlug } from "../utils/archival";
 import { mapPrismaError } from "../utils/prismaErrors";
 import { extractYouTubeVideoId } from "../validators/video.validators";
 
@@ -18,6 +19,7 @@ export interface ListAdminVideosOptions {
   status?: PublishStatus;
   categoryId?: string;
   q?: string;
+  deletedView?: "active" | "archived" | "all";
 }
 
 export interface CreateVideoInput {
@@ -91,6 +93,7 @@ export const videoService = {
   async listPublishedVideos(options: ListPublicVideosOptions) {
     const where: Prisma.VideoWhereInput = {
       status: "published",
+      deletedAt: null,
       ...(options.category
         ? {
             categories: {
@@ -160,6 +163,7 @@ export const videoService = {
       where: {
         slug,
         status: "published",
+        deletedAt: null,
       },
       select: {
         id: true,
@@ -192,7 +196,15 @@ export const videoService = {
   },
 
   async listAdminVideos(options: ListAdminVideosOptions) {
+    const deletedFilter: Prisma.VideoWhereInput =
+      options.deletedView === "archived"
+        ? { deletedAt: { not: null } }
+        : options.deletedView === "all"
+          ? {}
+          : { deletedAt: null };
+
     const where: Prisma.VideoWhereInput = {
+      ...deletedFilter,
       ...(options.status ? { status: options.status } : {}),
       ...(options.categoryId
         ? {
@@ -358,6 +370,14 @@ export const videoService = {
       );
     }
 
+    if (existing.deletedAt) {
+      throw new AppError(
+        409,
+        "VIDEO_ARCHIVED",
+        "Restore this archived video before publishing."
+      );
+    }
+
     if (!extractYouTubeVideoId(existing.youtubeVideoId)) {
       throw new AppError(
         400,
@@ -399,14 +419,78 @@ export const videoService = {
     });
   },
 
-  async deleteVideo(id: string) {
+  async deleteVideo(id: string, actorId?: string) {
     const existing = await prisma.video.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, "VIDEO_NOT_FOUND", "Video not found.");
+    }
+
+    if (existing.deletedAt) {
+      return existing;
+    }
+
+    return prisma.video.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: actorId ?? null,
+        status: "archived",
+      },
+      include: videoInclude,
+    });
+  },
+
+  async restoreVideo(id: string) {
+    const existing = await prisma.video.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError(404, "VIDEO_NOT_FOUND", "Video not found.");
+    }
+
+    const restoredSlug = await resolveRestoredSlug(
+      existing.slug,
+      async (candidate) => {
+        const conflict = await prisma.video.findFirst({
+          where: { slug: candidate, id: { not: id } },
+          select: { id: true },
+        });
+        return Boolean(conflict);
+      }
+    );
+
+    return prisma.video.update({
+      where: { id },
+      data: {
+        slug: restoredSlug,
+        deletedAt: null,
+        deletedBy: null,
+        status: "draft",
+      },
+      include: videoInclude,
+    });
+  },
+
+  async permanentDeleteVideo(id: string) {
+    const existing = await prisma.video.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError(404, "VIDEO_NOT_FOUND", "Video not found.");
+    }
+    if (!existing.deletedAt) {
+      throw new AppError(
+        409,
+        "ARCHIVE_REQUIRED_BEFORE_PERMANENT_DELETE",
+        "Move this video to archive before permanently deleting it."
+      );
     }
 
     await prisma.video.delete({ where: { id } });
   },
 };
 
-export type VideoService = typeof videoService;
+export type VideoService = Omit<
+  typeof videoService,
+  "deleteVideo" | "restoreVideo" | "permanentDeleteVideo"
+> & {
+  deleteVideo: (id: string, actorId?: string) => Promise<unknown>;
+  restoreVideo?: typeof videoService.restoreVideo;
+  permanentDeleteVideo?: typeof videoService.permanentDeleteVideo;
+};

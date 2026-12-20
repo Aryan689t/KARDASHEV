@@ -1,6 +1,6 @@
 import { PublishStatus } from "@prisma/client";
 import { z } from "zod";
-import { paginationQuerySchema, slugSchema } from "./common.validators";
+import { deletedViewSchema, paginationQuerySchema, slugSchema } from "./common.validators";
 
 const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 const ALLOWED_YOUTUBE_HOSTS = new Set([
@@ -91,6 +91,7 @@ export const listAdminVideosQuerySchema = paginationQuerySchema.extend({
   status: z.nativeEnum(PublishStatus).optional(),
   categoryId: z.string().uuid("categoryId must be a valid UUID.").optional(),
   q: z.string().trim().max(200).optional(),
+  deletedView: deletedViewSchema.optional(),
 });
 
 export const createVideoBodySchema = z.object({

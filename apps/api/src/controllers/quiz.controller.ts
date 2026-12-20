@@ -120,10 +120,40 @@ export function createQuizController(
 
     async remove(req: Request, res: Response, next: NextFunction) {
       try {
-        await service.deleteQuiz(String(req.params.id));
+        await (service.deleteQuiz as (id: string, actorId?: string) => Promise<unknown>)(
+          String(req.params.id),
+          req.auth?.userId
+        );
         res.status(200).json({
           success: true,
-          data: { deleted: true },
+          data: { deleted: true, archived: true },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restore(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreQuiz) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Restore not supported.");
+        }
+        const quiz = await service.restoreQuiz(String(req.params.id));
+        res.status(200).json({ success: true, data: quiz });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async permanentRemove(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.permanentDeleteQuiz) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Permanent delete not supported.");
+        }
+        await service.permanentDeleteQuiz(String(req.params.id));
+        res.status(200).json({
+          success: true,
+          data: { permanentlyDeleted: true },
         });
       } catch (error) {
         next(error);

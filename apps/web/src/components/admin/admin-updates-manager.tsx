@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { AdminArchiveTabs } from "@/components/admin/admin-archive-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  permanentDeleteCmsItem,
+  restoreCmsItem,
+  type DeletedViewMode,
+} from "@/services/archival.service";
 import {
   deleteAdminUpdate,
   listAdminUpdateCategories,
@@ -31,6 +37,7 @@ export function AdminUpdatesManager() {
 
   const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [deletedView, setDeletedView] = useState<DeletedViewMode>("active");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -63,6 +70,7 @@ export function AdminUpdatesManager() {
           status: statusFilter || undefined,
           categoryId: categoryFilter || undefined,
           q: searchQuery || undefined,
+          deletedView,
         }),
         listAdminUpdateCategories(token),
       ]);
@@ -76,7 +84,7 @@ export function AdminUpdatesManager() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, categoryFilter, searchQuery]);
+  }, [page, statusFilter, categoryFilter, searchQuery, deletedView]);
 
   useEffect(() => {
     void fetchUpdates();
@@ -109,7 +117,7 @@ export function AdminUpdatesManager() {
 
   async function handleDelete(item: AdminUpdateDto) {
     const confirmed = window.confirm(
-      `Delete "${item.title}"? This action cannot be undone.`
+      `Move "${item.title}" to Archive / Trash? You can restore it later.`
     );
     if (!confirmed) return;
 
@@ -119,11 +127,58 @@ export function AdminUpdatesManager() {
     try {
       const token = await getAccessToken();
       await deleteAdminUpdate(token, item.id);
-      setFeedback(`"${item.title}" deleted.`);
+      setFeedback(`"${item.title}" moved to archive.`);
       await fetchUpdates();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to delete exam update."
+        err instanceof Error ? err.message : "Failed to archive exam update."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRestore(item: AdminUpdateDto) {
+    setBusyId(item.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      const restored = await restoreCmsItem<AdminUpdateDto>(
+        "/updates",
+        token,
+        item.id
+      );
+      setFeedback(`"${restored.title}" restored as draft.`);
+      await fetchUpdates();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to restore exam update."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePermanentDelete(item: AdminUpdateDto) {
+    const confirmed = window.confirm(
+      `Permanently delete "${item.title}"? This CANNOT be undone.`
+    );
+    if (!confirmed) return;
+
+    setBusyId(item.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      await permanentDeleteCmsItem("/updates", token, item.id);
+      setFeedback(`"${item.title}" permanently deleted.`);
+      await fetchUpdates();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to permanently delete exam update."
       );
     } finally {
       setBusyId(null);
@@ -180,6 +235,13 @@ export function AdminUpdatesManager() {
         </form>
 
         <div className="flex flex-wrap gap-3">
+          <AdminArchiveTabs
+            value={deletedView}
+            onChange={(next) => {
+              setPage(1);
+              setDeletedView(next);
+            }}
+          />
           <select
             aria-label="Filter by status"
             value={statusFilter}
@@ -324,37 +386,74 @@ export function AdminUpdatesManager() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-2">
-                        <Link
-                          href={`/admin/updates/${item.id}/edit`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Edit
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => void handlePublishToggle(item)}
-                        >
-                          {item.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          aria-label={`Delete ${item.title}`}
-                          onClick={() => void handleDelete(item)}
-                          className="text-red-700 hover:bg-red-50 hover:text-red-800"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
+                        {deletedView === "archived" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handleRestore(item)}
+                            >
+                              <RotateCcw
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Restore</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              aria-label={`Permanently delete ${item.title}`}
+                              onClick={() => void handlePermanentDelete(item)}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              href={`/admin/updates/${item.id}/edit`}
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              Edit
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handlePublishToggle(item)}
+                            >
+                              {item.status === "published"
+                                ? "Unpublish"
+                                : "Publish"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              aria-label={`Archive ${item.title}`}
+                              onClick={() => void handleDelete(item)}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

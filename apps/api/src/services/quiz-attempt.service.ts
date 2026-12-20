@@ -87,6 +87,7 @@ export function createQuizAttemptService(db = prisma) {
       where: {
         slug: quizSlug,
         status: "published",
+        deletedAt: null,
       },
       select: {
         id: true,

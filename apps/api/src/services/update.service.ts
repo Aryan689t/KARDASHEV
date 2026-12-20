@@ -1,6 +1,7 @@
 import type { Prisma, PublishStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
+import { resolveRestoredSlug } from "../utils/archival";
 import { mapPrismaError } from "../utils/prismaErrors";
 
 export interface ListPublicUpdatesOptions {
@@ -17,6 +18,7 @@ export interface ListAdminUpdatesOptions {
   status?: PublishStatus;
   categoryId?: string;
   q?: string;
+  deletedView?: "active" | "archived" | "all";
 }
 
 export interface CreateUpdateInput {
@@ -94,6 +96,7 @@ export const updateService = {
   async listPublishedUpdates(options: ListPublicUpdatesOptions) {
     const where: Prisma.UpdateWhereInput = {
       status: "published",
+      deletedAt: null,
       ...(options.category
         ? {
             categories: {
@@ -166,6 +169,7 @@ export const updateService = {
       where: {
         slug,
         status: "published",
+        deletedAt: null,
       },
       select: {
         id: true,
@@ -200,7 +204,15 @@ export const updateService = {
   },
 
   async listAdminUpdates(options: ListAdminUpdatesOptions) {
+    const deletedFilter: Prisma.UpdateWhereInput =
+      options.deletedView === "archived"
+        ? { deletedAt: { not: null } }
+        : options.deletedView === "all"
+          ? {}
+          : { deletedAt: null };
+
     const where: Prisma.UpdateWhereInput = {
+      ...deletedFilter,
       ...(options.status ? { status: options.status } : {}),
       ...(options.categoryId
         ? {
@@ -383,6 +395,14 @@ export const updateService = {
       );
     }
 
+    if (existing.deletedAt) {
+      throw new AppError(
+        409,
+        "UPDATE_ARCHIVED",
+        "Restore this archived exam update before publishing."
+      );
+    }
+
     if (existing.categories.length === 0) {
       throw new AppError(
         400,
@@ -420,14 +440,79 @@ export const updateService = {
     });
   },
 
-  async deleteUpdate(id: string) {
+  async deleteUpdate(id: string, actorId?: string) {
     const existing = await prisma.update.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, deletedAt: true },
     });
 
     if (!existing) {
       throw new AppError(404, "UPDATE_NOT_FOUND", "Exam update not found.");
+    }
+
+    if (existing.deletedAt) {
+      return prisma.update.findUnique({ where: { id }, include: updateInclude });
+    }
+
+    return prisma.update.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: actorId ?? null,
+        status: "archived",
+      },
+      include: updateInclude,
+    });
+  },
+
+  async restoreUpdate(id: string) {
+    const existing = await prisma.update.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+
+    if (!existing) {
+      throw new AppError(404, "UPDATE_NOT_FOUND", "Exam update not found.");
+    }
+
+    const restoredSlug = await resolveRestoredSlug(
+      existing.slug,
+      async (candidate) => {
+        const conflict = await prisma.update.findFirst({
+          where: { slug: candidate, id: { not: id } },
+          select: { id: true },
+        });
+        return Boolean(conflict);
+      }
+    );
+
+    return prisma.update.update({
+      where: { id },
+      data: {
+        slug: restoredSlug,
+        deletedAt: null,
+        deletedBy: null,
+        status: "draft",
+      },
+      include: updateInclude,
+    });
+  },
+
+  async permanentDeleteUpdate(id: string) {
+    const existing = await prisma.update.findUnique({
+      where: { id },
+      select: { id: true, deletedAt: true },
+    });
+
+    if (!existing) {
+      throw new AppError(404, "UPDATE_NOT_FOUND", "Exam update not found.");
+    }
+    if (!existing.deletedAt) {
+      throw new AppError(
+        409,
+        "ARCHIVE_REQUIRED_BEFORE_PERMANENT_DELETE",
+        "Move this exam update to archive before permanently deleting it."
+      );
     }
 
     await prisma.update.delete({
@@ -436,4 +521,11 @@ export const updateService = {
   },
 };
 
-export type UpdateService = typeof updateService;
+export type UpdateService = Omit<
+  typeof updateService,
+  "deleteUpdate" | "restoreUpdate" | "permanentDeleteUpdate"
+> & {
+  deleteUpdate: (id: string, actorId?: string) => Promise<unknown>;
+  restoreUpdate?: typeof updateService.restoreUpdate;
+  permanentDeleteUpdate?: typeof updateService.permanentDeleteUpdate;
+};

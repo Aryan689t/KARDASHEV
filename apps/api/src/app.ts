@@ -11,6 +11,7 @@ import {
 import { requestLogger } from "./middleware/requestLogger";
 import { authRouter } from "./routes/auth.routes";
 import { articleRouter } from "./routes/article.routes";
+import { backupRouter } from "./routes/backup.routes";
 import { categoryRouter } from "./routes/category.routes";
 import { healthRouter } from "./routes/health.routes";
 import { questionRouter } from "./routes/question.routes";
@@ -38,6 +39,7 @@ export function createApp(limiters?: Partial<RateLimiters>) {
   app.use("/api/v1", limiters?.publicApiLimiter ?? publicApiLimiter);
   app.use("/api/v1/health", healthRouter);
   app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/backups", backupRouter);
   app.use("/api/v1/categories", categoryRouter);
   app.use("/api/v1/articles", articleRouter);
   app.use("/api/v1/questions", questionRouter);

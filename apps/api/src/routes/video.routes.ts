@@ -84,6 +84,20 @@ export function createVideoRouter(
     controller.unpublish
   );
 
+  router.post(
+    "/:id/restore",
+    ...requireAdminWrite,
+    validate({ params: uuidParamSchema }),
+    controller.restore
+  );
+
+  router.delete(
+    "/:id/permanent",
+    ...requireAdminWrite,
+    validate({ params: uuidParamSchema }),
+    controller.permanentRemove
+  );
+
   router.delete(
     "/:id",
     ...requireAdminWrite,

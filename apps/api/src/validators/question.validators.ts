@@ -1,6 +1,6 @@
 import { PublishStatus, QuestionDifficulty } from "@prisma/client";
 import { z } from "zod";
-import { paginationQuerySchema, slugSchema } from "./common.validators";
+import { deletedViewSchema, paginationQuerySchema, slugSchema } from "./common.validators";
 
 const questionOptionInputSchema = z.object({
   optionText: z
@@ -29,6 +29,7 @@ export const listAdminQuestionsQuerySchema = paginationQuerySchema.extend({
   difficulty: z.nativeEnum(QuestionDifficulty).optional(),
   categoryId: z.string().uuid().optional(),
   q: z.string().trim().min(1).max(200).optional(),
+  deletedView: deletedViewSchema.optional(),
 });
 
 export const createQuestionBodySchema = z.object({

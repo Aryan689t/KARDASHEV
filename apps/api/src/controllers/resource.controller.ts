@@ -87,9 +87,16 @@ export function createResourceController(
 
     async update(req: Request, res: Response, next: NextFunction) {
       try {
-        const resource = await service.updateResource(
+        const resource = await (
+          service.updateResource as (
+            id: string,
+            input: UpdateResourceInput,
+            actorId?: string
+          ) => Promise<unknown>
+        )(
           String(req.params.id),
-          req.body as UpdateResourceInput
+          req.body as UpdateResourceInput,
+          req.auth?.userId
         );
         res.status(200).json({ success: true, data: resource });
       } catch (error) {
@@ -145,11 +152,84 @@ export function createResourceController(
 
     async remove(req: Request, res: Response, next: NextFunction) {
       try {
-        await service.deleteResource(String(req.params.id));
+        await (
+          service.deleteResource as (
+            id: string,
+            actorId?: string
+          ) => Promise<unknown>
+        )(String(req.params.id), req.auth?.userId);
         res.status(200).json({
           success: true,
-          data: { deleted: true },
+          data: { deleted: true, archived: true },
         });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restore(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreResource) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Restore not supported.");
+        }
+        const resource = await service.restoreResource(String(req.params.id));
+        res.status(200).json({ success: true, data: resource });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async permanentRemove(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.permanentDeleteResource) {
+          throw new AppError(
+            501,
+            "NOT_IMPLEMENTED",
+            "Permanent delete not supported."
+          );
+        }
+        await service.permanentDeleteResource(String(req.params.id));
+        res.status(200).json({
+          success: true,
+          data: { permanentlyDeleted: true },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async listVersions(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.listResourceVersions) {
+          throw new AppError(
+            501,
+            "NOT_IMPLEMENTED",
+            "Version history not supported."
+          );
+        }
+        const versions = await service.listResourceVersions(
+          String(req.params.id)
+        );
+        res.status(200).json({ success: true, data: { items: versions } });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restoreVersion(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreResourceVersion) {
+          throw new AppError(
+            501,
+            "NOT_IMPLEMENTED",
+            "Version restore not supported."
+          );
+        }
+        const resource = await service.restoreResourceVersion(
+          String(req.params.id),
+          String(req.params.versionId)
+        );
+        res.status(200).json({ success: true, data: resource });
       } catch (error) {
         next(error);
       }

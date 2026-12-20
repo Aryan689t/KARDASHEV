@@ -46,6 +46,21 @@ enum EnquiryStatus {
   archived
 }
 
+enum BackupJobStatus {
+  running
+  completed
+  partial
+  failed
+}
+
+enum BackupObjectStatus {
+  backed_up
+  unchanged
+  missing_source
+  failed
+  deleted_source
+}
+
 model Profile {
   id        String   @id @db.Uuid
   fullName  String   @map("full_name") @db.VarChar(150)
@@ -54,12 +69,20 @@ model Profile {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  articles  Article[]
-  resources Resource[]
-  videos    Video[]
-  updates   Update[]
-  quizzes   Quiz[]
-  questions Question[]
+  articles         Article[]
+  resources        Resource[]
+  videos           Video[]
+  updates          Update[]
+  quizzes          Quiz[]
+  questions        Question[]
+  resourceVersions ResourceVersion[]
+  deletedArticles  Article[]         @relation("ArticleDeletedBy")
+  deletedResources Resource[]        @relation("ResourceDeletedBy")
+  deletedVideos    Video[]           @relation("VideoDeletedBy")
+  deletedUpdates   Update[]          @relation("UpdateDeletedBy")
+  deletedQuizzes   Quiz[]            @relation("QuizDeletedBy")
+  deletedQuestions Question[]        @relation("QuestionDeletedBy")
+  backupJobs       BackupJob[]
 
   @@map("profiles")
 }
@@ -95,14 +118,18 @@ model Article {
   status           PublishStatus @default(draft)
   authorId         String        @map("author_id") @db.Uuid
   publishedAt      DateTime?     @map("published_at") @db.Timestamptz(6)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  deletedBy        String?       @map("deleted_by") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   author     Profile           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  deleter    Profile?          @relation("ArticleDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
   categories ArticleCategory[]
 
   @@index([status, publishedAt])
   @@index([authorId])
+  @@index([deletedAt])
   @@map("articles")
 }
 
@@ -130,14 +157,19 @@ model Resource {
   status      PublishStatus @default(draft)
   uploadedBy  String        @map("uploaded_by") @db.Uuid
   publishedAt DateTime?     @map("published_at") @db.Timestamptz(6)
+  deletedAt   DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  deletedBy   String?       @map("deleted_by") @db.Uuid
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   uploader   Profile            @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  deleter    Profile?           @relation("ResourceDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
   categories ResourceCategory[]
+  versions   ResourceVersion[]
 
   @@index([status, publishedAt])
   @@index([uploadedBy])
+  @@index([deletedAt])
   @@map("resources")
 }
 
@@ -163,14 +195,18 @@ model Video {
   status         PublishStatus @default(draft)
   uploadedBy     String        @map("uploaded_by") @db.Uuid
   publishedAt    DateTime?     @map("published_at") @db.Timestamptz(6)
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  deletedBy      String?       @map("deleted_by") @db.Uuid
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   uploader   Profile         @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  deleter    Profile?        @relation("VideoDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
   categories VideoCategory[]
 
   @@index([status, publishedAt])
   @@index([uploadedBy])
+  @@index([deletedAt])
   @@map("videos")
 }
 
@@ -198,15 +234,19 @@ model Update {
   status           PublishStatus @default(draft)
   createdBy        String        @map("created_by") @db.Uuid
   publishedAt      DateTime?     @map("published_at") @db.Timestamptz(6)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  deletedBy        String?       @map("deleted_by") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   creator    Profile          @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  deleter    Profile?         @relation("UpdateDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
   categories UpdateCategory[]
 
   @@index([status, publishedAt])
   @@index([deadline])
   @@index([createdBy])
+  @@index([deletedAt])
   @@map("updates")
 }
 
@@ -232,10 +272,13 @@ model Quiz {
   status          PublishStatus @default(draft)
   createdBy       String        @map("created_by") @db.Uuid
   publishedAt     DateTime?     @map("published_at") @db.Timestamptz(6)
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  deletedBy       String?       @map("deleted_by") @db.Uuid
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   creator       Profile        @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  deleter       Profile?       @relation("QuizDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
   questions     Question[]
   quizQuestions QuizQuestion[]
   categories    QuizCategory[]
@@ -243,6 +286,7 @@ model Quiz {
 
   @@index([status, publishedAt])
   @@index([createdBy])
+  @@index([deletedAt])
   @@map("quizzes")
 }
 
@@ -272,11 +316,14 @@ model Question {
   status        PublishStatus      @default(draft)
   createdBy     String             @map("created_by") @db.Uuid
   publishedAt   DateTime?          @map("published_at") @db.Timestamptz(6)
+  deletedAt     DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  deletedBy     String?            @map("deleted_by") @db.Uuid
   createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   quiz          Quiz?              @relation(fields: [quizId], references: [id], onDelete: Restrict)
   creator       Profile            @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  deleter       Profile?           @relation("QuestionDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
   options       QuestionOption[]
   quizQuestions QuizQuestion[]
   categories    QuestionCategory[]
@@ -287,6 +334,7 @@ model Question {
   @@index([status, publishedAt])
   @@index([difficulty])
   @@index([createdBy])
+  @@index([deletedAt])
   @@map("questions")
 }
 
@@ -385,4 +433,72 @@ model Enquiry {
 
   @@index([status, createdAt])
   @@map("enquiries")
+}
+
+model ResourceVersion {
+  id             String   @id @default(uuid()) @db.Uuid
+  resourceId     String   @map("resource_id") @db.Uuid
+  versionNumber  Int      @map("version_number")
+  filePath       String   @map("file_path") @db.Text
+  fileName       String   @map("file_name") @db.VarChar(255)
+  fileType       String   @map("file_type") @db.VarChar(50)
+  fileSize       BigInt   @map("file_size")
+  sha256Checksum String?  @map("sha256_checksum") @db.VarChar(64)
+  isActive       Boolean  @default(true) @map("is_active")
+  uploadedBy     String   @map("uploaded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  uploader Profile  @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@unique([resourceId, versionNumber])
+  @@index([resourceId, isActive])
+  @@map("resource_versions")
+}
+
+model BackupJob {
+  id             String          @id @default(uuid()) @db.Uuid
+  triggerType    String          @map("trigger_type") @db.VarChar(30)
+  triggeredBy    String?         @map("triggered_by") @db.Uuid
+  provider       String          @db.VarChar(50)
+  status         BackupJobStatus @default(running)
+  totalObjects   Int             @default(0) @map("total_objects")
+  backedUpCount  Int             @default(0) @map("backed_up_count")
+  unchangedCount Int             @default(0) @map("unchanged_count")
+  missingCount   Int             @default(0) @map("missing_count")
+  failedCount    Int             @default(0) @map("failed_count")
+  durationMs     Int?            @map("duration_ms")
+  errorSummary   String?         @map("error_summary") @db.Text
+  startedAt      DateTime        @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?       @map("completed_at") @db.Timestamptz(6)
+
+  triggeredByUser Profile?         @relation(fields: [triggeredBy], references: [id], onDelete: SetNull)
+  manifests       BackupManifest[]
+
+  @@index([status, startedAt])
+  @@map("backup_jobs")
+}
+
+model BackupManifest {
+  id                String             @id @default(uuid()) @db.Uuid
+  jobId             String             @map("job_id") @db.Uuid
+  resourceId        String?            @map("resource_id") @db.Uuid
+  sourceStoragePath String             @map("source_storage_path") @db.Text
+  backupObjectKey   String             @map("backup_object_key") @db.Text
+  fileSize          BigInt             @map("file_size")
+  mimeType          String             @map("mime_type") @db.VarChar(100)
+  sha256Checksum    String             @map("sha256_checksum") @db.VarChar(64)
+  status            BackupObjectStatus
+  retentionDays     Int                @default(30) @map("retention_days")
+  retainUntil       DateTime           @map("retain_until") @db.Timestamptz(6)
+  isProtected       Boolean            @default(false) @map("is_protected")
+  restoredAt        DateTime?          @map("restored_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  job BackupJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+
+  @@index([sourceStoragePath, createdAt])
+  @@index([sha256Checksum])
+  @@index([retainUntil])
+  @@map("backup_manifests")
 }

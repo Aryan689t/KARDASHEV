@@ -71,6 +71,12 @@ export default function AdminLayout({
               >
                 Mock Tests
               </Link>
+              <Link
+                href="/admin/backups"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Backups
+              </Link>
             </nav>
           </div>
           <Link

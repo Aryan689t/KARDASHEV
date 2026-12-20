@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   ExternalLink,
   FileText,
+  History,
   Plus,
+  RotateCcw,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -18,13 +20,19 @@ import {
   createAdminResourceCategory,
   deleteAdminResource,
   listAdminResourceCategories,
+  listAdminResourceVersions,
   publishAdminResource,
+  restoreAdminResourceVersion,
   unpublishAdminResource,
   updateAdminResource,
   uploadAdminResourcePdf,
 } from "@/services/resources.service";
 import type { ArticleCategoryDto } from "@/types/articles";
-import type { AdminResourceDto, ResourceFileType } from "@/types/resources";
+import type {
+  AdminResourceDto,
+  ResourceFileType,
+  ResourceVersionDto,
+} from "@/types/resources";
 
 interface ResourceEditorFormProps {
   mode: "create" | "edit";
@@ -82,6 +90,13 @@ export function ResourceEditorForm({
   );
   const [previewUrl, setPreviewUrl] = useState<string | null>(
     initialResource?.downloadUrl ?? null
+  );
+  const [sha256Checksum, setSha256Checksum] = useState<string | undefined>(
+    undefined
+  );
+  const [versions, setVersions] = useState<ResourceVersionDto[]>([]);
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(
+    null
   );
   const [uploading, setUploading] = useState(false);
 
@@ -173,6 +188,7 @@ export function ResourceEditorForm({
       setFileName(uploaded.originalFileName);
       setUploadedSize(uploaded.fileSize);
       setPreviewUrl(uploaded.publicUrl);
+      setSha256Checksum(uploaded.sha256Checksum);
       setFeedback(
         `Uploaded "${uploaded.originalFileName}" (${formatBytes(uploaded.fileSize)}). Save the resource to persist this file.`
       );
@@ -245,6 +261,7 @@ export function ResourceEditorForm({
         ...(sourceMode === "upload_pdf" && uploadedSize
           ? { fileSize: uploadedSize }
           : {}),
+        ...(sha256Checksum ? { sha256Checksum } : {}),
         categoryIds: selectedCategoryIds,
       };
 
@@ -652,6 +669,116 @@ export function ResourceEditorForm({
               </Button>
             </div>
           </div>
+
+          {mode === "edit" && initialResource && (
+            <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 font-display text-sm font-semibold uppercase tracking-wider text-kardashev-black">
+                  <History className="h-4 w-4" aria-hidden="true" />
+                  <span>Version History</span>
+                </h2>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      const token = await getAccessToken();
+                      const list = await listAdminResourceVersions(
+                        token,
+                        initialResource.id
+                      );
+                      setVersions(list);
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Failed to load versions."
+                      );
+                    }
+                  }}
+                >
+                  Load
+                </Button>
+              </div>
+              {versions.length === 0 ? (
+                <p className="mt-2 text-xs text-[#595959]">
+                  Click Load to inspect previous PDF versions.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2.5">
+                  {versions.map((ver) => (
+                    <div
+                      key={ver.id}
+                      className="border border-kardashev-black/10 bg-kardashev-white p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-kardashev-black">
+                          v{ver.versionNumber} — {ver.fileName}
+                        </span>
+                        {ver.isActive ? (
+                          <span className="bg-kardashev-black px-1.5 py-0.5 text-[10px] uppercase text-kardashev-white">
+                            Active
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={restoringVersionId === ver.id}
+                            onClick={async () => {
+                              setRestoringVersionId(ver.id);
+                              setError(null);
+                              try {
+                                const token = await getAccessToken();
+                                const updated =
+                                  await restoreAdminResourceVersion(
+                                    token,
+                                    initialResource.id,
+                                    ver.id
+                                  );
+                                setFilePath(updated.filePath);
+                                setFileName(updated.fileName);
+                                setUploadedSize(updated.fileSize);
+                                setPreviewUrl(updated.downloadUrl);
+                                const refreshed =
+                                  await listAdminResourceVersions(
+                                    token,
+                                    initialResource.id
+                                  );
+                                setVersions(refreshed);
+                                setFeedback(
+                                  `Restored version v${ver.versionNumber}.`
+                                );
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Failed to restore version."
+                                );
+                              } finally {
+                                setRestoringVersionId(null);
+                              }
+                            }}
+                          >
+                            <RotateCcw
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            <span>Restore</span>
+                          </Button>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#595959]">
+                        {new Date(ver.createdAt).toLocaleString()} ·{" "}
+                        {ver.uploader.fullName}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </form>

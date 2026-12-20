@@ -109,10 +109,40 @@ export function createUpdateController(service: UpdateService = updateService) {
 
     async remove(req: Request, res: Response, next: NextFunction) {
       try {
-        await service.deleteUpdate(String(req.params.id));
+        await (service.deleteUpdate as (id: string, actorId?: string) => Promise<unknown>)(
+          String(req.params.id),
+          req.auth?.userId
+        );
         res.status(200).json({
           success: true,
-          data: { deleted: true },
+          data: { deleted: true, archived: true },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async restore(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.restoreUpdate) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Restore not supported.");
+        }
+        const update = await service.restoreUpdate(String(req.params.id));
+        res.status(200).json({ success: true, data: update });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async permanentRemove(req: Request, res: Response, next: NextFunction) {
+      try {
+        if (!service.permanentDeleteUpdate) {
+          throw new AppError(501, "NOT_IMPLEMENTED", "Permanent delete not supported.");
+        }
+        await service.permanentDeleteUpdate(String(req.params.id));
+        res.status(200).json({
+          success: true,
+          data: { permanentlyDeleted: true },
         });
       } catch (error) {
         next(error);

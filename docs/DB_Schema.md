@@ -742,3 +742,12 @@ The initial schema should remain normalized, understandable and secure.
 It should support the academy's current publishing requirements without introducing unnecessary complexity for features that may only be built in the future.
 
 **The database should make content management reliable, public access efficient and future expansion straightforward.**
+
+---
+
+# 23. Data Protection, Soft Deletion, PDF Versioning & Backup Manifests (`20261221013000_data_protection_backup_versioning`)
+
+- **Soft Deletion / Archival:** `articles`, `resources`, `videos`, `updates`, `quizzes`, and `questions` include nullable `deleted_at` (`TIMESTAMPTZ(6)`) and `deleted_by` (`UUID` referencing `profiles.id` with `ON DELETE SET NULL`). Public queries filter `deleted_at IS NULL`; historical `quiz_attempts` and `quiz_answers` remain protected by `ON DELETE RESTRICT`.
+- **PDF Versioning (`resource_versions`):** Tracks `version_number`, `file_path`, `file_name`, `file_type`, `file_size`, `sha256_checksum`, `is_active`, and `uploaded_by`. Replacing a resource PDF creates a new version without deleting previous PDFs from Supabase Storage.
+- **Backup Tracking (`backup_jobs`, `backup_manifests`):** Tracks scheduled/manual PDF backup jobs, SHA-256 checksums, retention deadlines (`retain_until`), `is_protected` (preventing automatic deletion of the only recoverable copy), and `restored_at`.
+- **RLS:** `resource_versions`, `backup_jobs`, and `backup_manifests` all have `ENABLE ROW LEVEL SECURITY` enabled in the migration SQL.

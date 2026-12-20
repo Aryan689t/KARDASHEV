@@ -1,6 +1,7 @@
 import type { Prisma, PublishStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
+import { resolveRestoredSlug } from "../utils/archival";
 import { mapPrismaError } from "../utils/prismaErrors";
 
 export interface ListPublicQuizzesOptions {
@@ -16,6 +17,7 @@ export interface ListAdminQuizzesOptions {
   status?: PublishStatus;
   categoryId?: string;
   q?: string;
+  deletedView?: "active" | "archived" | "all";
 }
 
 export interface QuizQuestionInput {
@@ -141,6 +143,7 @@ async function assertValidPublishedQuestions(
     where: {
       id: { in: deduped.map((q) => q.questionId) },
       status: "published",
+      deletedAt: null,
     },
     select: { id: true },
   });
@@ -160,6 +163,7 @@ export const quizService = {
   async listPublishedQuizzes(options: ListPublicQuizzesOptions) {
     const where: Prisma.QuizWhereInput = {
       status: "published",
+      deletedAt: null,
       ...(options.category
         ? {
             categories: {
@@ -237,6 +241,7 @@ export const quizService = {
       where: {
         slug,
         status: "published",
+        deletedAt: null,
       },
       select: {
         id: true,
@@ -282,7 +287,15 @@ export const quizService = {
   },
 
   async listAdminQuizzes(options: ListAdminQuizzesOptions) {
+    const deletedFilter: Prisma.QuizWhereInput =
+      options.deletedView === "archived"
+        ? { deletedAt: { not: null } }
+        : options.deletedView === "all"
+          ? {}
+          : { deletedAt: null };
+
     const where: Prisma.QuizWhereInput = {
+      ...deletedFilter,
       ...(options.status ? { status: options.status } : {}),
       ...(options.categoryId
         ? {
@@ -478,7 +491,7 @@ export const quizService = {
         quizQuestions: {
           include: {
             question: {
-              select: { id: true, status: true },
+              select: { id: true, status: true, deletedAt: true },
             },
           },
         },
@@ -487,6 +500,14 @@ export const quizService = {
 
     if (!existing) {
       throw new AppError(404, "QUIZ_NOT_FOUND", "Mock test not found.");
+    }
+
+    if (existing.deletedAt) {
+      throw new AppError(
+        409,
+        "QUIZ_ARCHIVED",
+        "Restore this archived mock test before publishing."
+      );
     }
 
     if (!existing.title.trim()) {
@@ -522,12 +543,14 @@ export const quizService = {
     }
 
     if (
-      existing.quizQuestions.some((qq) => qq.question.status !== "published")
+      existing.quizQuestions.some(
+        (qq) => qq.question.status !== "published" || qq.question.deletedAt !== null
+      )
     ) {
       throw new AppError(
         400,
         "PUBLISH_VALIDATION_FAILED",
-        "Unpublished questions cannot be included in a published mock test."
+        "Archived or unpublished questions cannot be included in a published mock test."
       );
     }
 
@@ -560,11 +583,74 @@ export const quizService = {
     });
   },
 
-  async deleteQuiz(id: string) {
+  async deleteQuiz(id: string, actorId?: string) {
     const existing = await prisma.quiz.findUnique({
       where: { id },
       select: {
         id: true,
+        deletedAt: true,
+      },
+    });
+
+    if (!existing) {
+      throw new AppError(404, "QUIZ_NOT_FOUND", "Mock test not found.");
+    }
+
+    if (existing.deletedAt) {
+      return prisma.quiz.findUnique({ where: { id }, include: adminQuizInclude });
+    }
+
+    // Soft-delete preserves QuizAttempt & QuizAnswer historical student records
+    return prisma.quiz.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: actorId ?? null,
+        status: "archived",
+      },
+      include: adminQuizInclude,
+    });
+  },
+
+  async restoreQuiz(id: string) {
+    const existing = await prisma.quiz.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+
+    if (!existing) {
+      throw new AppError(404, "QUIZ_NOT_FOUND", "Mock test not found.");
+    }
+
+    const restoredSlug = await resolveRestoredSlug(
+      existing.slug,
+      async (candidate) => {
+        const conflict = await prisma.quiz.findFirst({
+          where: { slug: candidate, id: { not: id } },
+          select: { id: true },
+        });
+        return Boolean(conflict);
+      }
+    );
+
+    return prisma.quiz.update({
+      where: { id },
+      data: {
+        slug: restoredSlug,
+        deletedAt: null,
+        deletedBy: null,
+        status: "draft",
+      },
+      include: adminQuizInclude,
+    });
+  },
+
+  async permanentDeleteQuiz(id: string) {
+    const existing = await prisma.quiz.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        deletedAt: true,
         _count: { select: { attempts: true } },
       },
     });
@@ -573,11 +659,19 @@ export const quizService = {
       throw new AppError(404, "QUIZ_NOT_FOUND", "Mock test not found.");
     }
 
+    if (!existing.deletedAt) {
+      throw new AppError(
+        409,
+        "ARCHIVE_REQUIRED_BEFORE_PERMANENT_DELETE",
+        "Move this mock test to archive before permanently deleting it."
+      );
+    }
+
     if (existing._count.attempts > 0) {
       throw new AppError(
         409,
         "QUIZ_HAS_ATTEMPTS",
-        "Cannot delete a mock test that has recorded student attempts. Unpublish it instead."
+        "Cannot permanently delete a mock test that has recorded student attempts."
       );
     }
 
@@ -587,4 +681,11 @@ export const quizService = {
   },
 };
 
-export type QuizService = typeof quizService;
+export type QuizService = Omit<
+  typeof quizService,
+  "deleteQuiz" | "restoreQuiz" | "permanentDeleteQuiz"
+> & {
+  deleteQuiz: (id: string, actorId?: string) => Promise<unknown>;
+  restoreQuiz?: typeof quizService.restoreQuiz;
+  permanentDeleteQuiz?: typeof quizService.permanentDeleteQuiz;
+};

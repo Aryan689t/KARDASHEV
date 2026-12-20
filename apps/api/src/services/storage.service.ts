@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { env } from "../config/env";
@@ -21,6 +21,14 @@ export interface UploadedPdfResult {
   originalFileName: string;
   mimeType: "application/pdf";
   fileSize: number;
+  sha256Checksum: string;
+}
+
+export interface StoredPdfObjectInfo {
+  storagePath: string;
+  fileSize?: number;
+  mimeType?: string;
+  updatedAt?: string;
 }
 
 export interface StorageDependencies {
@@ -127,6 +135,10 @@ export function createStorageService(deps: StorageDependencies = defaultDeps) {
         );
       }
 
+      const sha256Checksum = createHash("sha256")
+        .update(file.buffer)
+        .digest("hex");
+
       const { data: publicData } = supabase.storage
         .from(bucket)
         .getPublicUrl(storagePath);
@@ -137,7 +149,135 @@ export function createStorageService(deps: StorageDependencies = defaultDeps) {
         originalFileName: path.basename(file.originalname).slice(0, 255),
         mimeType: "application/pdf",
         fileSize: file.size,
+        sha256Checksum,
       };
+    },
+
+    async listStoredPdfObjects(): Promise<StoredPdfObjectInfo[]> {
+      const bucket = deps.getBucket();
+      const supabase = deps.getClient();
+      if (!bucket || !supabase) {
+        throw new AppError(
+          503,
+          "STORAGE_NOT_CONFIGURED",
+          "Supabase Storage bucket is not configured."
+        );
+      }
+
+      const results: StoredPdfObjectInfo[] = [];
+
+      async function walkPrefix(prefix: string): Promise<void> {
+        let offset = 0;
+        const limit = 100;
+        while (true) {
+          const { data, error } = await supabase!.storage
+            .from(bucket!)
+            .list(prefix, { limit, offset });
+          if (error) {
+            throw new AppError(
+              502,
+              "STORAGE_LIST_FAILED",
+              "Failed to list stored objects from Supabase Storage."
+            );
+          }
+          if (!data || data.length === 0) {
+            break;
+          }
+          for (const item of data) {
+            const fullPath = prefix ? `${prefix}/${item.name}` : item.name;
+            // Folders in Supabase Storage list have id === null
+            if (item.id === null) {
+              await walkPrefix(fullPath);
+            } else if (fullPath.endsWith(".pdf")) {
+              const metadata = item.metadata as
+                | { size?: number; mimetype?: string }
+                | null
+                | undefined;
+              results.push({
+                storagePath: fullPath,
+                fileSize:
+                  typeof metadata?.size === "number" ? metadata.size : undefined,
+                mimeType:
+                  typeof metadata?.mimetype === "string"
+                    ? metadata.mimetype
+                    : "application/pdf",
+                updatedAt: item.updated_at ?? undefined,
+              });
+            }
+          }
+          if (data.length < limit) {
+            break;
+          }
+          offset += limit;
+        }
+      }
+
+      await walkPrefix("resources");
+      return results;
+    },
+
+    async downloadObject(storagePath: string): Promise<Buffer> {
+      if (!isSafeStoragePath(storagePath)) {
+        throw new AppError(400, "INVALID_STORAGE_PATH", "Invalid storage path.");
+      }
+      const bucket = deps.getBucket();
+      const supabase = deps.getClient();
+      if (!bucket || !supabase) {
+        throw new AppError(
+          503,
+          "STORAGE_NOT_CONFIGURED",
+          "Supabase Storage bucket is not configured."
+        );
+      }
+
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .download(storagePath);
+
+      if (error || !data) {
+        throw new AppError(
+          404,
+          "STORAGE_OBJECT_NOT_FOUND",
+          "Stored PDF object not found."
+        );
+      }
+
+      const arrayBuffer = await data.arrayBuffer();
+      return Buffer.from(arrayBuffer);
+    },
+
+    async uploadObjectAtPath(
+      storagePath: string,
+      buffer: Buffer,
+      upsert = true
+    ): Promise<void> {
+      if (!isSafeStoragePath(storagePath)) {
+        throw new AppError(400, "INVALID_STORAGE_PATH", "Invalid storage path.");
+      }
+      const bucket = deps.getBucket();
+      const supabase = deps.getClient();
+      if (!bucket || !supabase) {
+        throw new AppError(
+          503,
+          "STORAGE_NOT_CONFIGURED",
+          "Supabase Storage bucket is not configured."
+        );
+      }
+
+      const { error } = await supabase.storage
+        .from(bucket)
+        .upload(storagePath, buffer, {
+          contentType: "application/pdf",
+          upsert,
+        });
+
+      if (error) {
+        throw new AppError(
+          502,
+          "STORAGE_RESTORE_FAILED",
+          "Failed to restore PDF object to Supabase Storage."
+        );
+      }
     },
 
     async removeStoredFile(filePath: string): Promise<void> {

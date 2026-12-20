@@ -186,6 +186,8 @@ function createInMemoryQuizzesApp() {
     status: q.status,
     createdBy: q.createdBy,
     publishedAt: q.publishedAt,
+    deletedAt: null,
+    deletedBy: null,
     createdAt: q.createdAt,
     updatedAt: q.updatedAt,
     creator: { id: q.createdBy, fullName: "Satender Sir" },

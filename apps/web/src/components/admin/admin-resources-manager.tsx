@@ -2,14 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { AdminArchiveTabs } from "@/components/admin/admin-archive-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { DeletedViewMode } from "@/services/archival.service";
 import {
   deleteAdminResource,
   listAdminResourceCategories,
   listAdminResources,
+  permanentDeleteAdminResource,
   publishAdminResource,
+  restoreAdminResource,
   unpublishAdminResource,
 } from "@/services/resources.service";
 import type {
@@ -36,6 +40,7 @@ export function AdminResourcesManager() {
   const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<ResourceFileType | "">("");
+  const [deletedView, setDeletedView] = useState<DeletedViewMode>("active");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -69,6 +74,7 @@ export function AdminResourcesManager() {
           categoryId: categoryFilter || undefined,
           fileType: typeFilter || undefined,
           q: searchQuery || undefined,
+          deletedView,
         }),
         listAdminResourceCategories(token),
       ]);
@@ -82,7 +88,7 @@ export function AdminResourcesManager() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, categoryFilter, typeFilter, searchQuery]);
+  }, [page, statusFilter, categoryFilter, typeFilter, searchQuery, deletedView]);
 
   useEffect(() => {
     void fetchResources();
@@ -117,7 +123,7 @@ export function AdminResourcesManager() {
 
   async function handleDelete(resource: AdminResourceDto) {
     const confirmed = window.confirm(
-      `Delete "${resource.title}"? This action cannot be undone.`
+      `Move "${resource.title}" to Archive / Trash? You can restore it later.`
     );
     if (!confirmed) return;
 
@@ -127,11 +133,54 @@ export function AdminResourcesManager() {
     try {
       const token = await getAccessToken();
       await deleteAdminResource(token, resource.id);
-      setFeedback(`"${resource.title}" deleted.`);
+      setFeedback(`"${resource.title}" moved to archive.`);
       await fetchResources();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to delete resource."
+        err instanceof Error ? err.message : "Failed to archive resource."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRestore(resource: AdminResourceDto) {
+    setBusyId(resource.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      const restored = await restoreAdminResource(token, resource.id);
+      setFeedback(`"${restored.title}" restored as draft.`);
+      await fetchResources();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to restore resource."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePermanentDelete(resource: AdminResourceDto) {
+    const confirmed = window.confirm(
+      `Permanently delete "${resource.title}" and all its stored PDF versions? This CANNOT be undone.`
+    );
+    if (!confirmed) return;
+
+    setBusyId(resource.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getAccessToken();
+      await permanentDeleteAdminResource(token, resource.id);
+      setFeedback(`"${resource.title}" permanently deleted.`);
+      await fetchResources();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to permanently delete resource."
       );
     } finally {
       setBusyId(null);
@@ -187,7 +236,15 @@ export function AdminResourcesManager() {
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <AdminArchiveTabs
+            value={deletedView}
+            onChange={(next) => {
+              setPage(1);
+              setDeletedView(next);
+            }}
+          />
+
           <select
             aria-label="Filter by status"
             value={statusFilter}
@@ -317,37 +374,74 @@ export function AdminResourcesManager() {
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/admin/study-resources/${resource.id}/edit`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Edit
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handlePublishToggle(resource)}
-                        >
-                          {resource.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handleDelete(resource)}
-                          aria-label={`Delete ${resource.title}`}
-                          className="text-red-700 hover:bg-red-50 hover:text-red-800"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
+                        {deletedView === "archived" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleRestore(resource)}
+                            >
+                              <RotateCcw
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Restore</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handlePermanentDelete(resource)}
+                              aria-label={`Permanently delete ${resource.title}`}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              href={`/admin/study-resources/${resource.id}/edit`}
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              Edit
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handlePublishToggle(resource)}
+                            >
+                              {resource.status === "published"
+                                ? "Unpublish"
+                                : "Publish"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleDelete(resource)}
+                              aria-label={`Archive ${resource.title}`}
+                              className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

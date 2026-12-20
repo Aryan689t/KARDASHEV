@@ -5,6 +5,7 @@ import type {
 } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
+import { resolveRestoredSlug } from "../utils/archival";
 import { mapPrismaError } from "../utils/prismaErrors";
 
 export interface ListPublicQuestionsOptions {
@@ -22,6 +23,7 @@ export interface ListAdminQuestionsOptions {
   difficulty?: QuestionDifficulty;
   categoryId?: string;
   q?: string;
+  deletedView?: "active" | "archived" | "all";
 }
 
 export interface QuestionOptionInput {
@@ -147,6 +149,7 @@ export const questionService = {
   async listPublishedQuestions(options: ListPublicQuestionsOptions) {
     const where: Prisma.QuestionWhereInput = {
       status: "published",
+      deletedAt: null,
       ...(options.difficulty ? { difficulty: options.difficulty } : {}),
       ...(options.category
         ? {
@@ -198,6 +201,7 @@ export const questionService = {
       where: {
         slug,
         status: "published",
+        deletedAt: null,
       },
       select: publicQuestionSelect,
     });
@@ -214,6 +218,7 @@ export const questionService = {
       where: {
         slug,
         status: "published",
+        deletedAt: null,
       },
       select: {
         id: true,
@@ -253,7 +258,15 @@ export const questionService = {
   },
 
   async listAdminQuestions(options: ListAdminQuestionsOptions) {
+    const deletedFilter: Prisma.QuestionWhereInput =
+      options.deletedView === "archived"
+        ? { deletedAt: { not: null } }
+        : options.deletedView === "all"
+          ? {}
+          : { deletedAt: null };
+
     const where: Prisma.QuestionWhereInput = {
+      ...deletedFilter,
       ...(options.status ? { status: options.status } : {}),
       ...(options.difficulty ? { difficulty: options.difficulty } : {}),
       ...(options.categoryId
@@ -465,6 +478,14 @@ export const questionService = {
       throw new AppError(404, "QUESTION_NOT_FOUND", "Question not found.");
     }
 
+    if (existing.deletedAt) {
+      throw new AppError(
+        409,
+        "QUESTION_ARCHIVED",
+        "Restore this archived question before publishing."
+      );
+    }
+
     if (!existing.questionText.trim()) {
       throw new AppError(
         400,
@@ -541,13 +562,14 @@ export const questionService = {
     });
   },
 
-  async deleteQuestion(id: string) {
+  async deleteQuestion(id: string, actorId?: string) {
     const existing = await prisma.question.findUnique({
       where: { id },
       select: {
         id: true,
         quizId: true,
-        _count: { select: { quizQuestions: true } },
+        deletedAt: true,
+        _count: { select: { quizQuestions: true, quizAnswers: true } },
       },
     });
 
@@ -559,7 +581,93 @@ export const questionService = {
       throw new AppError(
         409,
         "QUESTION_IN_USE",
-        "Cannot delete a question that is assigned to a quiz. Remove it from quizzes first."
+        "Cannot archive or delete a question that is assigned to a quiz. Remove it from quizzes first."
+      );
+    }
+
+    if (existing.deletedAt) {
+      return prisma.question.findUnique({
+        where: { id },
+        include: adminQuestionInclude,
+      });
+    }
+
+    return prisma.question.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: actorId ?? null,
+        status: "archived",
+      },
+      include: adminQuestionInclude,
+    });
+  },
+
+  async restoreQuestion(id: string) {
+    const existing = await prisma.question.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+
+    if (!existing) {
+      throw new AppError(404, "QUESTION_NOT_FOUND", "Question not found.");
+    }
+
+    const restoredSlug = await resolveRestoredSlug(
+      existing.slug,
+      async (candidate) => {
+        const conflict = await prisma.question.findFirst({
+          where: { slug: candidate, id: { not: id } },
+          select: { id: true },
+        });
+        return Boolean(conflict);
+      }
+    );
+
+    return prisma.question.update({
+      where: { id },
+      data: {
+        slug: restoredSlug,
+        deletedAt: null,
+        deletedBy: null,
+        status: "draft",
+      },
+      include: adminQuestionInclude,
+    });
+  },
+
+  async permanentDeleteQuestion(id: string) {
+    const existing = await prisma.question.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        quizId: true,
+        deletedAt: true,
+        _count: { select: { quizQuestions: true, quizAnswers: true } },
+      },
+    });
+
+    if (!existing) {
+      throw new AppError(404, "QUESTION_NOT_FOUND", "Question not found.");
+    }
+
+    if (!existing.deletedAt) {
+      throw new AppError(
+        409,
+        "ARCHIVE_REQUIRED_BEFORE_PERMANENT_DELETE",
+        "Move this question to archive before permanently deleting it."
+      );
+    }
+
+    if (
+      existing.quizId ||
+      existing._count.quizQuestions > 0 ||
+      existing._count.quizAnswers > 0
+    ) {
+      throw new AppError(
+        409,
+        "QUESTION_IN_USE",
+        "Cannot permanently delete a question referenced by quizzes or historical attempts."
       );
     }
 
@@ -569,4 +677,11 @@ export const questionService = {
   },
 };
 
-export type QuestionService = typeof questionService;
+export type QuestionService = Omit<
+  typeof questionService,
+  "deleteQuestion" | "restoreQuestion" | "permanentDeleteQuestion"
+> & {
+  deleteQuestion: (id: string, actorId?: string) => Promise<unknown>;
+  restoreQuestion?: typeof questionService.restoreQuestion;
+  permanentDeleteQuestion?: typeof questionService.permanentDeleteQuestion;
+};

@@ -23,6 +23,7 @@ import {
   createResourceBodySchema,
   listAdminResourcesQuerySchema,
   listPublicResourcesQuerySchema,
+  restoreResourceVersionParamsSchema,
   updateResourceBodySchema,
 } from "../validators/resource.validators";
 
@@ -121,6 +122,34 @@ export function createResourceRouter(
     ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.unpublish
+  );
+
+  router.get(
+    "/:id/versions",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema }),
+    controller.listVersions
+  );
+
+  router.post(
+    "/:id/versions/:versionId/restore",
+    ...requireAdminWrite,
+    validate({ params: restoreResourceVersionParamsSchema }),
+    controller.restoreVersion
+  );
+
+  router.post(
+    "/:id/restore",
+    ...requireAdminWrite,
+    validate({ params: uuidParamSchema }),
+    controller.restore
+  );
+
+  router.delete(
+    "/:id/permanent",
+    ...requireAdminWrite,
+    validate({ params: uuidParamSchema }),
+    controller.permanentRemove
   );
 
   router.delete(
