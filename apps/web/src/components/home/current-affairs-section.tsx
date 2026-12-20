@@ -1,8 +1,16 @@
 import { ArticleCard } from "@/components/cards/article-card";
 import { SectionHeading } from "@/components/layout/section-heading";
-import { PLACEHOLDER_ARTICLES } from "@/data/home-placeholders";
+import type { ArticlePreview } from "@/types/content";
 
-export function CurrentAffairsSection() {
+interface CurrentAffairsSectionProps {
+  items: ArticlePreview[];
+  unavailable: boolean;
+}
+
+export function CurrentAffairsSection({
+  items,
+  unavailable,
+}: CurrentAffairsSectionProps) {
   return (
     <section className="border-b border-kardashev-black/10 bg-kardashev-offwhite">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
@@ -14,11 +22,22 @@ export function CurrentAffairsSection() {
           actionHref="/current-affairs"
         />
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {PLACEHOLDER_ARTICLES.map((article) => (
-            <ArticleCard key={article.slug} article={article} />
-          ))}
-        </div>
+        {unavailable ? (
+          <div className="mt-10 border border-kardashev-black/15 bg-kardashev-white p-8 text-center text-sm text-[#595959]">
+            Current affairs articles are temporarily unavailable. Please visit
+            the Current Affairs page to retry.
+          </div>
+        ) : items.length === 0 ? (
+          <div className="mt-10 border border-kardashev-black/15 bg-kardashev-white p-8 text-center text-sm text-[#595959]">
+            No published current affairs articles yet.
+          </div>
+        ) : (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((article) => (
+              <ArticleCard key={article.slug} article={article} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

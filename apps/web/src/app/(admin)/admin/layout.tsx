@@ -47,6 +47,30 @@ export default function AdminLayout({
               >
                 Study Resources
               </Link>
+              <Link
+                href="/admin/videos"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Videos
+              </Link>
+              <Link
+                href="/admin/updates"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Exam Updates
+              </Link>
+              <Link
+                href="/admin/questions"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Question Bank
+              </Link>
+              <Link
+                href="/admin/quizzes"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Mock Tests
+              </Link>
             </nav>
           </div>
           <Link

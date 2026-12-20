@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { env } from "./env";
+import { scrubSensitiveString } from "./sentry";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -33,7 +34,9 @@ export async function checkDatabaseConnectivity(): Promise<DatabaseStatus> {
     return { status: "connected" };
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Database connection failed.";
+      error instanceof Error
+        ? scrubSensitiveString(error.message)
+        : "Database connection failed.";
     return {
       status: "error",
       message:

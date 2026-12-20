@@ -352,9 +352,51 @@ PATCH   /api/v1/resources/:id/unpublish
 DELETE  /api/v1/resources/:id
 
 GET     /api/v1/videos
+GET     /api/v1/videos/:slug
+GET     /api/v1/videos/admin
+GET     /api/v1/videos/admin/:id
+POST    /api/v1/videos
+POST    /api/v1/videos/sync-youtube
+PATCH   /api/v1/videos/:id
+PATCH   /api/v1/videos/:id/publish
+PATCH   /api/v1/videos/:id/unpublish
+DELETE  /api/v1/videos/:id
+
 GET     /api/v1/updates
+GET     /api/v1/updates/:slug
+GET     /api/v1/updates/admin
+GET     /api/v1/updates/admin/:id
+POST    /api/v1/updates
+PATCH   /api/v1/updates/:id
+PATCH   /api/v1/updates/:id/publish
+PATCH   /api/v1/updates/:id/unpublish
+DELETE  /api/v1/updates/:id
+
+GET     /api/v1/questions
+GET     /api/v1/questions/:slug
+POST    /api/v1/questions/:slug/check
+GET     /api/v1/questions/admin
+GET     /api/v1/questions/admin/:id
+POST    /api/v1/questions
+PATCH   /api/v1/questions/:id
+PATCH   /api/v1/questions/:id/publish
+PATCH   /api/v1/questions/:id/unpublish
+DELETE  /api/v1/questions/:id
+
 GET     /api/v1/quizzes
-POST    /api/v1/quizzes/:id/submit
+GET     /api/v1/quizzes/:slug
+POST    /api/v1/quizzes/:slug/attempts
+GET     /api/v1/quizzes/attempts/:attemptId
+PUT     /api/v1/quizzes/attempts/:attemptId/answers
+POST    /api/v1/quizzes/attempts/:attemptId/submit
+GET     /api/v1/quizzes/admin
+GET     /api/v1/quizzes/admin/:id
+POST    /api/v1/quizzes
+PATCH   /api/v1/quizzes/:id
+PATCH   /api/v1/quizzes/:id/publish
+PATCH   /api/v1/quizzes/:id/unpublish
+DELETE  /api/v1/quizzes/:id
+
 POST    /api/v1/enquiries
 ```
 
@@ -589,6 +631,18 @@ At the time of writing:
 - [x] Backend initialized.
 - [x] Database configured.
 - [x] Development started.
+
+### Pending Product Decisions
+
+#### YouTube Channel Sync — Deferred
+
+- YouTube Channel Sync implementation (`POST /api/v1/videos/sync-youtube` and `/admin/videos` UI) is complete.
+- Automated tests (mocked `fetch` + in-memory Prisma) and build checks have passed.
+- Live integration has **not** been configured or tested.
+- `YOUTUBE_API_KEY` has not been configured in `apps/api/.env`.
+- No videos have been imported from the live channel (`@SATENDERGEOTECHUPSC`).
+- Live sync is intentionally deferred until Aryan discusses with Satender (Mama) whether he wants YouTube videos displayed on the academy website.
+- Do **not** configure `YOUTUBE_API_KEY`, execute live sync, or import videos until explicit approval is received.
 
 ---
 

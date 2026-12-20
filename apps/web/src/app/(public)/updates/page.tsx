@@ -4,9 +4,14 @@ import { UpdateCard } from "@/components/cards/update-card";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { UpdateFilters } from "@/components/updates/update-filters";
 import {
-  PLACEHOLDER_UPDATES_LIST,
-  UPDATE_CATEGORIES,
-} from "@/data/updates-placeholders";
+  listPublicUpdateCategories,
+  listPublishedUpdates,
+} from "@/services/updates.service";
+import type { ArticleCategoryDto } from "@/types/articles";
+import type { ExamUpdatePreview } from "@/types/content";
+import type { PublishedUpdateSummaryDto } from "@/types/updates";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "UPSC & PCS Updates",
@@ -19,32 +24,98 @@ interface UpdatesPageProps {
     category?: string;
     q?: string;
     sort?: string;
+    page?: string;
   }>;
+}
+
+const PAGE_SIZE = 10;
+
+function isSafeHttpUrl(url: string): boolean {
+  return url.startsWith("https://") || url.startsWith("http://");
+}
+
+function formatDate(dateStr: string | null): string {
+  if (!dateStr) return "Published";
+  return new Date(dateStr).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function buildPageUrl(params: {
+  category?: string;
+  q?: string;
+  sort?: "latest" | "older";
+  page: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params.category) sp.set("category", params.category);
+  if (params.q) sp.set("q", params.q);
+  if (params.sort && params.sort !== "latest") sp.set("sort", params.sort);
+  if (params.page > 1) sp.set("page", String(params.page));
+  const qs = sp.toString();
+  return qs ? `/updates?${qs}` : "/updates";
+}
+
+function toExamUpdatePreview(
+  item: PublishedUpdateSummaryDto
+): ExamUpdatePreview {
+  const safeUrl =
+    item.officialUrl && isSafeHttpUrl(item.officialUrl)
+      ? item.officialUrl
+      : undefined;
+  const isExpired =
+    item.deadline !== null && new Date(item.deadline).getTime() < Date.now();
+
+  return {
+    slug: item.slug,
+    title: item.title,
+    organization: item.organization ?? "Official Notice",
+    publishedAt: formatDate(item.publishedAt),
+    deadline: item.deadline ? `Deadline: ${formatDate(item.deadline)}` : undefined,
+    officialUrl: safeUrl,
+    category: item.categories[0]?.category.name,
+    summary: item.description ?? undefined,
+    isExpired,
+  };
 }
 
 export default async function UpdatesPage({ searchParams }: UpdatesPageProps) {
   const resolved = await searchParams;
-  const activeCategory = UPDATE_CATEGORIES.find(
-    (item) => item === resolved.category
-  );
+  const activeCategorySlug = resolved.category?.trim() || undefined;
   const activeQuery = resolved.q?.trim() || undefined;
   const activeSort: "latest" | "older" =
     resolved.sort === "older" ? "older" : "latest";
+  const parsedPage = Number(resolved.page ?? "1");
+  const currentPage =
+    Number.isFinite(parsedPage) && parsedPage >= 1
+      ? Math.floor(parsedPage)
+      : 1;
 
-  const filtered = PLACEHOLDER_UPDATES_LIST.filter((update) => {
-    if (activeCategory && update.category !== activeCategory) return false;
-    if (activeQuery) {
-      const needle = activeQuery.toLowerCase();
-      const haystack =
-        `${update.title} ${update.organization} ${update.category} ${update.summary}`.toLowerCase();
-      if (!haystack.includes(needle)) return false;
-    }
-    return true;
-  }).sort((a, b) =>
-    activeSort === "latest"
-      ? b.sortOrder - a.sortOrder
-      : a.sortOrder - b.sortOrder
-  );
+  let categories: ArticleCategoryDto[] = [];
+  let cards: ExamUpdatePreview[] = [];
+  let totalPages = 1;
+  let backendUnavailable = false;
+
+  try {
+    const [catRes, updatesRes] = await Promise.all([
+      listPublicUpdateCategories(),
+      listPublishedUpdates({
+        page: currentPage,
+        limit: PAGE_SIZE,
+        category: activeCategorySlug,
+        q: activeQuery,
+        sort: activeSort,
+      }),
+    ]);
+
+    categories = catRes;
+    totalPages = updatesRes.pagination.totalPages;
+    cards = updatesRes.items.map(toExamUpdatePreview);
+  } catch {
+    backendUnavailable = true;
+  }
 
   return (
     <>
@@ -67,15 +138,10 @@ export default async function UpdatesPage({ searchParams }: UpdatesPageProps) {
             </p>
           </div>
 
-          <p className="mt-6 border border-kardashev-black/15 bg-kardashev-white px-4 py-3 text-xs text-[#595959]">
-            Illustrative sample dataset: Entries below are placeholder records
-            with no fabricated dates, deadlines, eligibility rules, or official
-            notification URLs.
-          </p>
-
           <div className="mt-8">
             <UpdateFilters
-              activeCategory={activeCategory}
+              categories={categories}
+              activeCategorySlug={activeCategorySlug}
               activeQuery={activeQuery}
               activeSort={activeSort}
             />
@@ -85,7 +151,16 @@ export default async function UpdatesPage({ searchParams }: UpdatesPageProps) {
 
       <section className="bg-kardashev-white">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
-          {filtered.length === 0 ? (
+          {backendUnavailable ? (
+            <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-10 text-center">
+              <p className="font-display text-lg font-semibold text-kardashev-black">
+                Exam updates could not be loaded right now.
+              </p>
+              <p className="mt-2 text-sm text-[#595959]">
+                Please try again shortly.
+              </p>
+            </div>
+          ) : cards.length === 0 ? (
             <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-10 text-center">
               <p className="font-display text-lg font-semibold text-kardashev-black">
                 No examination updates match your current filter.
@@ -94,18 +169,61 @@ export default async function UpdatesPage({ searchParams }: UpdatesPageProps) {
                 Try clearing your search or selecting another notification
                 category.
               </p>
-              <Link
-                href="/updates"
-                className="mt-6 inline-block border border-kardashev-black px-4 py-2 text-sm font-medium text-kardashev-black transition-colors hover:bg-kardashev-black hover:text-kardashev-white"
-              >
-                Reset filters
-              </Link>
+              {(activeCategorySlug || activeQuery) && (
+                <Link
+                  href="/updates"
+                  className="mt-6 inline-block border border-kardashev-black px-4 py-2 text-sm font-medium text-kardashev-black transition-colors hover:bg-kardashev-black hover:text-kardashev-white"
+                >
+                  Reset filters
+                </Link>
+              )}
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
-              {filtered.map((update) => (
-                <UpdateCard key={update.slug} update={update} />
-              ))}
+            <div className="space-y-8">
+              <div className="flex flex-col gap-4">
+                {cards.map((update) => (
+                  <UpdateCard key={update.slug} update={update} />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Updates pagination"
+                  className="flex items-center justify-between border-t border-kardashev-black/10 pt-6"
+                >
+                  <span className="text-xs text-[#595959]">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {currentPage > 1 && (
+                      <Link
+                        href={buildPageUrl({
+                          category: activeCategorySlug,
+                          q: activeQuery,
+                          sort: activeSort,
+                          page: currentPage - 1,
+                        })}
+                        className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
+                      >
+                        Previous
+                      </Link>
+                    )}
+                    {currentPage < totalPages && (
+                      <Link
+                        href={buildPageUrl({
+                          category: activeCategorySlug,
+                          q: activeQuery,
+                          sort: activeSort,
+                          page: currentPage + 1,
+                        })}
+                        className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
+                      >
+                        Next
+                      </Link>
+                    )}
+                  </div>
+                </nav>
+              )}
             </div>
           )}
         </div>

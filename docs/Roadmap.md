@@ -217,9 +217,9 @@ KARDASHEV/
 | Articles | Create, edit, publish and retrieve articles (Implemented `/api/v1/articles`) |
 | Categories | Manage content categories (Implemented `/api/v1/categories`) |
 | Resources | Manage study materials and PDFs (Implemented `/api/v1/resources` + Supabase Storage PDF upload) |
-| Videos | Manage YouTube video metadata |
-| Updates | Manage UPSC and State PCS updates |
-| Quizzes | Manage questions and quizzes |
+| Videos | Manage YouTube video metadata (Implemented `/api/v1/videos` + ID/URL validation) |
+| Updates | Manage UPSC and State PCS updates (Implemented `/api/v1/updates`) |
+| Quizzes | Manage questions (`/api/v1/questions` implemented) and timed mock tests (`/api/v1/quizzes` implemented) |
 | Enquiries | Receive and manage contact submissions |
 
 ### Tasks
@@ -265,10 +265,14 @@ KARDASHEV/
 - [x] Rich-text article editor using Tiptap.
 - [x] Draft and published states (publish/unpublish with validation).
 - [x] Resource management (`/admin/study-resources` — Supabase Storage PDF uploads + external URLs).
-- [ ] Video management.
-- [ ] UPSC and PCS updates management.
-- [ ] Quiz management.
+- [x] Video management (`/admin/videos` — YouTube ID/URL extraction, transactional categories, publish/unpublish, YouTube channel draft sync implemented & unit-tested).
+- [x] UPSC and PCS updates management (`/admin/updates` — organization, dates, safe official URL validation, transactional categories, publish/unpublish).
+- [x] Quiz management (Phase 5E.1 Question Bank `/admin/questions` + `/practice/questions` and Phase 5E.2 Timed Mock Tests `/admin/quizzes` + `/practice/tests` with non-destructive reattempts completed).
 - [ ] Enquiry management.
+
+### Pending Product Decisions
+
+- **YouTube Channel Sync — Deferred:** Implementation (`POST /api/v1/videos/sync-youtube` + `/admin/videos` sync trigger) and mocked tests/builds are complete, but live integration is intentionally deferred. `YOUTUBE_API_KEY` has not been configured and no videos have been imported from `@SATENDERGEOTECHUPSC`. Do not configure the API key, run live sync, or import videos until Aryan confirms with Satender (Mama) whether YouTube videos should be displayed on the academy website.
 
 ### Completion criteria
 

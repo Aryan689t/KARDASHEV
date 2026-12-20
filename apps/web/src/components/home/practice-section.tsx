@@ -1,8 +1,16 @@
 import Link from "next/link";
-import { ArrowRight, CheckSquare } from "lucide-react";
+import { ArrowRight, CheckSquare, Clock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
-export function PracticeSection() {
+interface PracticeSectionProps {
+  questionCount: number | null;
+  quizCount: number | null;
+}
+
+export function PracticeSection({
+  questionCount,
+  quizCount,
+}: PracticeSectionProps) {
   return (
     <section className="border-b border-kardashev-black/10 bg-kardashev-offwhite">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-12 md:items-center md:py-24">
@@ -14,14 +22,24 @@ export function PracticeSection() {
             Practice UPSC &amp; State PCS MCQs without sign-up friction.
           </h2>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-[#595959]">
-            Test your conceptual clarity with topic-wise and current-affairs
-            multiple-choice quizzes. Review instant scores and detailed
+            Test your conceptual clarity with topic-wise MCQ questions and
+            full-length timed mock tests. Review instant scores and detailed
             explanations right after submission.
           </p>
-          <div className="mt-8">
-            <Link href="/practice" className={buttonVariants({ size: "lg" })}>
-              <span>Start Practising</span>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href="/practice/questions"
+              className={buttonVariants({ size: "lg" })}
+            >
+              <span>Browse MCQ Questions</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/practice/tests"
+              className={buttonVariants({ variant: "outline", size: "lg" })}
+            >
+              <Clock className="h-4 w-4" aria-hidden="true" />
+              <span>Timed Mock Tests</span>
             </Link>
           </div>
         </div>
@@ -37,6 +55,18 @@ export function PracticeSection() {
             <li>• Prelims &amp; State PCS oriented questions</li>
             <li>• Open access — no student account required</li>
             <li>• Instant scoring with answer explanations</li>
+            {questionCount !== null && (
+              <li className="font-medium text-kardashev-black">
+                • {questionCount} published MCQ{" "}
+                {questionCount === 1 ? "question" : "questions"} available
+              </li>
+            )}
+            {quizCount !== null && (
+              <li className="font-medium text-kardashev-black">
+                • {quizCount} timed mock{" "}
+                {quizCount === 1 ? "test" : "tests"} ready
+              </li>
+            )}
           </ul>
         </div>
       </div>

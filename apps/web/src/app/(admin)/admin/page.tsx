@@ -1,6 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, FileText, Newspaper, Plus } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  CheckSquare,
+  Clock,
+  FileText,
+  Newspaper,
+  Plus,
+  Video,
+} from "lucide-react";
 import { AdminLogoutButton } from "@/components/admin/admin-logout-button";
 import { buttonVariants } from "@/components/ui/button";
 import { getVerifiedAdminSession } from "@/lib/auth/admin-session";
@@ -124,6 +133,119 @@ export default async function AdminDashboardPage() {
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>New Resource</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-6">
+          <div className="flex items-center gap-2 text-kardashev-black">
+            <Video className="h-5 w-5" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold">Videos CMS</h2>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-[#595959]">
+            Add, edit, categorize, publish, and manage YouTube lecture videos.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/admin/videos"
+              className={buttonVariants({ size: "sm" })}
+            >
+              <span>Manage Videos</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/admin/videos/new"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New Video</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-6">
+          <div className="flex items-center gap-2 text-kardashev-black">
+            <Bell className="h-5 w-5" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold">
+              Exam Updates CMS
+            </h2>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-[#595959]">
+            Publish and manage verified UPSC and State PCS notifications,
+            deadlines, and official links.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/admin/updates"
+              className={buttonVariants({ size: "sm" })}
+            >
+              <span>Manage Updates</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/admin/updates/new"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New Update</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-6">
+          <div className="flex items-center gap-2 text-kardashev-black">
+            <CheckSquare className="h-5 w-5" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold">
+              Question Bank CMS
+            </h2>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-[#595959]">
+            Author, categorize, publish, and manage individual UPSC-style MCQ
+            practice questions.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/admin/questions"
+              className={buttonVariants({ size: "sm" })}
+            >
+              <span>Manage Questions</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/admin/questions/new"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New Question</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-6">
+          <div className="flex items-center gap-2 text-kardashev-black">
+            <Clock className="h-5 w-5" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold">
+              Timed Mock Tests CMS
+            </h2>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-[#595959]">
+            Build, order, preview, and publish timed UPSC &amp; State PCS mock
+            tests from the Question Bank.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/admin/quizzes"
+              className={buttonVariants({ size: "sm" })}
+            >
+              <span>Manage Mock Tests</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/admin/quizzes/new"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New Mock Test</span>
             </Link>
           </div>
         </div>

@@ -1,181 +1,233 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
 import { VideoCard } from "@/components/cards/video-card";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { SectionHeading } from "@/components/layout/section-heading";
 import { LazyYouTubeEmbed } from "@/components/videos/lazy-youtube-embed";
 import { VideoFilters } from "@/components/videos/video-filters";
-import { YOUTUBE_CHANNEL_URL } from "@/data/home-placeholders";
 import {
-  PLACEHOLDER_VIDEOS_LIBRARY,
-  VIDEO_CATEGORIES,
-} from "@/data/videos-placeholders";
+  listPublicVideoCategories,
+  listPublishedVideos,
+} from "@/services/videos.service";
+import type { ArticleCategoryDto } from "@/types/articles";
+import type { VideoPreview } from "@/types/content";
+import type { PublishedVideoSummaryDto } from "@/types/videos";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Video Lectures",
   description:
-    "Structured UPSC and State PCS video lectures from Kardashev SK Academy UPSC (@SATENDERGEOTECHUPSC).",
+    "Concept lectures, current affairs discussions, and UPSC CSE preparation strategy videos from Kardashev SK Academy.",
 };
 
 interface VideosPageProps {
   searchParams: Promise<{
     category?: string;
     q?: string;
+    page?: string;
   }>;
+}
+
+const PAGE_SIZE = 9;
+
+function buildPageUrl(params: {
+  category?: string;
+  q?: string;
+  page: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params.category) sp.set("category", params.category);
+  if (params.q) sp.set("q", params.q);
+  if (params.page > 1) sp.set("page", String(params.page));
+  const qs = sp.toString();
+  return qs ? `/videos?${qs}` : "/videos";
+}
+
+function toVideoPreview(item: PublishedVideoSummaryDto): VideoPreview {
+  return {
+    slug: item.slug,
+    title: item.title,
+    category: item.categories[0]?.category.name ?? "Video Lecture",
+    youtubeUrl: `https://www.youtube.com/watch?v=${item.youtubeVideoId}`,
+  };
 }
 
 export default async function VideosPage({ searchParams }: VideosPageProps) {
   const resolved = await searchParams;
-  const activeCategory = VIDEO_CATEGORIES.find(
-    (item) => item === resolved.category
-  );
+  const activeCategorySlug = resolved.category?.trim() || undefined;
   const activeQuery = resolved.q?.trim() || undefined;
+  const parsedPage = Number(resolved.page ?? "1");
+  const currentPage =
+    Number.isFinite(parsedPage) && parsedPage >= 1
+      ? Math.floor(parsedPage)
+      : 1;
 
-  const filtered = PLACEHOLDER_VIDEOS_LIBRARY.filter((video) => {
-    if (activeCategory && video.category !== activeCategory) return false;
-    if (activeQuery) {
-      const needle = activeQuery.toLowerCase();
-      const haystack =
-        `${video.title} ${video.description} ${video.category}`.toLowerCase();
-      if (!haystack.includes(needle)) return false;
-    }
-    return true;
-  });
+  let categories: ArticleCategoryDto[] = [];
+  let videos: PublishedVideoSummaryDto[] = [];
+  let totalPages = 1;
+  let backendUnavailable = false;
 
-  const showFeatured = !activeCategory && !activeQuery;
+  try {
+    const [catRes, videoRes] = await Promise.all([
+      listPublicVideoCategories(),
+      listPublishedVideos({
+        page: currentPage,
+        limit: PAGE_SIZE,
+        category: activeCategorySlug,
+        q: activeQuery,
+        sort: "latest",
+      }),
+    ]);
+
+    categories = catRes;
+    videos = videoRes.items;
+    totalPages = videoRes.pagination.totalPages;
+  } catch {
+    backendUnavailable = true;
+  }
+
+  const isDefaultFirstPage =
+    currentPage === 1 && !activeCategorySlug && !activeQuery;
   const featuredVideo =
-    PLACEHOLDER_VIDEOS_LIBRARY.find((video) => video.featured) ??
-    PLACEHOLDER_VIDEOS_LIBRARY[0];
+    isDefaultFirstPage && videos.length > 0 ? videos[0] : null;
+  const gridVideos = featuredVideo ? videos.slice(1) : videos;
+  const cards = gridVideos.map(toVideoPreview);
 
   return (
-    <>
-      <section className="border-b border-kardashev-black/10 bg-kardashev-offwhite">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20">
+    <div className="bg-kardashev-white py-10 md:py-14">
+      <div className="container-page space-y-10">
+        <div className="space-y-4">
           <Breadcrumbs
             items={[{ label: "Home", href: "/" }, { label: "Videos" }]}
           />
-
-          <div className="mt-8 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div className="max-w-3xl">
-              <p className="font-serif text-lg italic text-[#595959]">
-                YouTube Lecture Library
-              </p>
-              <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-kardashev-black sm:text-5xl">
-                Video Lectures
-              </h1>
-              <p className="mt-4 text-base leading-relaxed text-[#595959] sm:text-lg">
-                Concept-driven UPSC CSE and State PCS sessions organized by
-                subject from the Kardashev SK Academy UPSC YouTube channel.
-              </p>
-            </div>
-
-            <a
-              href={YOUTUBE_CHANNEL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 shrink-0 items-center gap-2 border border-kardashev-black/20 bg-kardashev-white px-4 text-xs font-medium text-kardashev-black transition-colors hover:bg-kardashev-black hover:text-kardashev-white"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>@SATENDERGEOTECHUPSC</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-
-          <p className="mt-6 border border-kardashev-black/15 bg-kardashev-white px-4 py-3 text-xs text-[#595959]">
-            Illustrative sample dataset: Lecture titles, durations, and
-            descriptions below are placeholder entries without fabricated
-            YouTube video IDs. Verified YouTube embeds will be connected via the
-            CMS.
-          </p>
-
-          <div className="mt-8">
-            <VideoFilters
-              activeCategory={activeCategory}
-              activeQuery={activeQuery}
-            />
-          </div>
+          <header className="max-w-3xl space-y-3">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-kardashev-black md:text-4xl">
+              Video Lectures
+            </h1>
+            <p className="text-base leading-relaxed text-[#595959]">
+              Structured concept lectures, current affairs breakdowns, and
+              strategy sessions by Satender Sir.
+            </p>
+          </header>
         </div>
-      </section>
 
-      <section className="border-b border-kardashev-white/15 bg-kardashev-black text-kardashev-white">
-        <div className="mx-auto max-w-6xl space-y-16 px-4 py-16 sm:px-6 md:py-20">
-          {showFeatured && featuredVideo && (
-            <div>
-              <SectionHeading
-                dark
-                eyebrow="Featured Lecture"
-                title={featuredVideo.title}
-                description={featuredVideo.description}
-              />
-              <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-8">
-                  <LazyYouTubeEmbed
-                    title={featuredVideo.title}
-                    youtubeVideoId={featuredVideo.youtubeVideoId}
-                    youtubeUrl={featuredVideo.youtubeUrl}
-                    duration={featuredVideo.duration}
-                    category={featuredVideo.category}
-                  />
+        <VideoFilters
+          categories={categories}
+          activeCategorySlug={activeCategorySlug}
+          activeQuery={activeQuery}
+        />
+
+        {backendUnavailable ? (
+          <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-8 text-center">
+            <p className="text-sm font-medium text-kardashev-black">
+              Video lectures could not be loaded right now.
+            </p>
+            <p className="mt-1 text-sm text-[#595959]">
+              Please try again shortly.
+            </p>
+          </div>
+        ) : videos.length === 0 ? (
+          <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-8 text-center">
+            <p className="text-sm font-medium text-kardashev-black">
+              No published video lectures match your selection.
+            </p>
+            {(activeCategorySlug || activeQuery) && (
+              <Link
+                href="/videos"
+                className="mt-4 inline-block text-sm font-medium text-kardashev-blue hover:underline"
+              >
+                Clear filters and view all videos
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-10">
+            {featuredVideo && (
+              <section aria-labelledby="featured-video-heading" className="space-y-4">
+                <div className="grid gap-6 border border-kardashev-black/15 bg-kardashev-offwhite p-5 lg:grid-cols-12 lg:items-center lg:p-6">
+                  <div className="lg:col-span-7">
+                    <LazyYouTubeEmbed
+                      title={featuredVideo.title}
+                      youtubeVideoId={featuredVideo.youtubeVideoId}
+                      youtubeUrl={`https://www.youtube.com/watch?v=${featuredVideo.youtubeVideoId}`}
+                      category={featuredVideo.categories[0]?.category.name}
+                    />
+                  </div>
+                  <div className="space-y-3 lg:col-span-5">
+                    <p className="text-xs font-medium uppercase tracking-widest text-kardashev-blue">
+                      Latest Lecture
+                    </p>
+                    <h2
+                      id="featured-video-heading"
+                      className="font-display text-2xl font-semibold tracking-tight text-kardashev-black"
+                    >
+                      {featuredVideo.title}
+                    </h2>
+                    {featuredVideo.description && (
+                      <p className="line-clamp-3 text-sm leading-relaxed text-[#595959]">
+                        {featuredVideo.description}
+                      </p>
+                    )}
+                    <div className="pt-2">
+                      <Link
+                        href={`/videos/${featuredVideo.slug}`}
+                        className="inline-flex items-center text-sm font-medium text-kardashev-black underline underline-offset-4 hover:text-kardashev-blue"
+                      >
+                        Open lecture notes &amp; details →
+                      </Link>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-4 lg:col-span-4">
-                  <p className="text-xs uppercase tracking-widest text-kardashev-white/60">
-                    {featuredVideo.publishedAt}
-                  </p>
-                  {featuredVideo.keyTakeaways && (
-                    <ul className="space-y-2 border-y border-kardashev-white/15 py-4 text-sm text-kardashev-white/75">
-                      {featuredVideo.keyTakeaways.map((point) => (
-                        <li key={point}>• {point}</li>
-                      ))}
-                    </ul>
-                  )}
-                  <Link
-                    href={`/videos/${featuredVideo.slug}`}
-                    className="inline-flex items-center gap-2 text-sm font-medium text-kardashev-white hover:underline"
-                  >
-                    <span>View lecture details</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          )}
+              </section>
+            )}
 
-          <div>
-            <SectionHeading
-              dark
-              eyebrow={
-                activeCategory || activeQuery ? "Filtered Results" : "Library"
-              }
-              title={activeCategory ? activeCategory : "Recently Added Videos"}
-            />
-
-            {filtered.length === 0 ? (
-              <div className="mt-10 border border-kardashev-white/15 p-10 text-center">
-                <p className="font-display text-lg font-semibold text-kardashev-white">
-                  No video lectures match your current filter.
-                </p>
-                <p className="mt-2 text-sm text-kardashev-white/70">
-                  Try clearing your search or selecting another subject
-                  category.
-                </p>
-                <Link
-                  href="/videos"
-                  className="mt-6 inline-block border border-kardashev-white/30 px-4 py-2 text-sm font-medium text-kardashev-white transition-colors hover:bg-kardashev-white hover:text-kardashev-black"
-                >
-                  Reset filters
-                </Link>
-              </div>
-            ) : (
-              <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {filtered.map((video) => (
+            {cards.length > 0 && (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {cards.map((video) => (
                   <VideoCard key={video.slug} video={video} />
                 ))}
               </div>
             )}
+
+            {totalPages > 1 && (
+              <nav
+                aria-label="Videos pagination"
+                className="flex items-center justify-between border-t border-kardashev-black/10 pt-6"
+              >
+                <span className="text-xs text-[#595959]">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  {currentPage > 1 && (
+                    <Link
+                      href={buildPageUrl({
+                        category: activeCategorySlug,
+                        q: activeQuery,
+                        page: currentPage - 1,
+                      })}
+                      className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
+                    >
+                      Previous
+                    </Link>
+                  )}
+                  {currentPage < totalPages && (
+                    <Link
+                      href={buildPageUrl({
+                        category: activeCategorySlug,
+                        q: activeQuery,
+                        page: currentPage + 1,
+                      })}
+                      className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
+                    >
+                      Next
+                    </Link>
+                  )}
+                </div>
+              </nav>
+            )}
           </div>
-        </div>
-      </section>
-    </>
+        )}
+      </div>
+    </div>
   );
 }

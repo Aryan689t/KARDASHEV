@@ -14,10 +14,12 @@ export function VideoCard({ video }: VideoCardProps) {
           <div className="flex h-12 w-12 items-center justify-center border border-kardashev-white/30 bg-kardashev-black/80 text-kardashev-white transition-transform group-hover:scale-105">
             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
           </div>
-          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 bg-kardashev-black/90 px-2 py-0.5 text-xs text-kardashev-white/80">
-            <Clock className="h-3 w-3" aria-hidden="true" />
-            {video.duration}
-          </span>
+          {video.duration && (
+            <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 bg-kardashev-black/90 px-2 py-0.5 text-xs text-kardashev-white/80">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              {video.duration}
+            </span>
+          )}
         </div>
 
         <div className="p-6">

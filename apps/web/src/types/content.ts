@@ -33,7 +33,7 @@ export interface VideoPreview {
   slug: string;
   title: string;
   category: string;
-  duration: string;
+  duration?: string;
   youtubeUrl: string;
 }
 

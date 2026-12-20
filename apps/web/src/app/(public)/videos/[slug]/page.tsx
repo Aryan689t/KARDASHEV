@@ -1,155 +1,195 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Clock, Play } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import { VideoCard } from "@/components/cards/video-card";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { SectionHeading } from "@/components/layout/section-heading";
 import { LazyYouTubeEmbed } from "@/components/videos/lazy-youtube-embed";
 import {
-  getRelatedVideos,
-  getVideoBySlug,
-  PLACEHOLDER_VIDEOS_LIBRARY,
-} from "@/data/videos-placeholders";
+  getPublishedVideoBySlug,
+  listPublishedVideos,
+} from "@/services/videos.service";
+import type { VideoPreview } from "@/types/content";
+
+export const dynamic = "force-dynamic";
 
 interface VideoDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export function generateStaticParams() {
-  return PLACEHOLDER_VIDEOS_LIBRARY.map((video) => ({
-    slug: video.slug,
-  }));
+function formatDate(dateStr: string | null): string {
+  if (!dateStr) return "Published";
+  return new Date(dateStr).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export async function generateMetadata({
   params,
 }: VideoDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const video = getVideoBySlug(slug);
-  if (!video) {
-    return { title: "Video Not Found" };
+  try {
+    const video = await getPublishedVideoBySlug(slug);
+    if (!video) {
+      return { title: "Video Not Found" };
+    }
+    return {
+      title: video.title,
+      description: video.description ?? undefined,
+      openGraph: {
+        title: video.title,
+        description: video.description ?? undefined,
+        type: "video.other",
+      },
+    };
+  } catch {
+    return { title: "Video Lectures" };
   }
-  return {
-    title: video.title,
-    description: video.description,
-  };
 }
 
 export default async function VideoDetailPage({
   params,
 }: VideoDetailPageProps) {
   const { slug } = await params;
-  const video = getVideoBySlug(slug);
+
+  let video = null;
+  try {
+    video = await getPublishedVideoBySlug(slug);
+  } catch {
+    video = null;
+  }
 
   if (!video) {
     notFound();
   }
 
-  const related = getRelatedVideos(video.slug, video.category);
+  const primaryCategory = video.categories[0]?.category;
+  const youtubeUrl = `https://www.youtube.com/watch?v=${video.youtubeVideoId}`;
+
+  let relatedCards: VideoPreview[] = [];
+  try {
+    const relatedRes = await listPublishedVideos({
+      category: primaryCategory?.slug,
+      limit: 4,
+      sort: "latest",
+    });
+    relatedCards = relatedRes.items
+      .filter((item) => item.slug !== video.slug)
+      .slice(0, 3)
+      .map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        category: item.categories[0]?.category.name ?? "Video Lecture",
+        youtubeUrl: `https://www.youtube.com/watch?v=${item.youtubeVideoId}`,
+      }));
+  } catch {
+    relatedCards = [];
+  }
 
   return (
-    <>
-      <article className="border-b border-kardashev-black/10 bg-kardashev-offwhite">
-        <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 md:py-20">
+    <div className="bg-kardashev-white py-10 md:py-14">
+      <div className="container-page space-y-12">
+        <div className="space-y-6">
           <Breadcrumbs
             items={[
               { label: "Home", href: "/" },
               { label: "Videos", href: "/videos" },
-              {
-                label: video.category,
-                href: `/videos?category=${encodeURIComponent(video.category)}`,
-              },
               { label: video.title },
             ]}
           />
 
-          <header className="mt-8 space-y-4">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[#595959]">
-              <span className="bg-kardashev-black px-2.5 py-1 font-medium uppercase tracking-wider text-kardashev-white">
-                {video.category}
-              </span>
-              <span>{video.publishedAt}</span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {video.duration}
-              </span>
-            </div>
+          <article className="mx-auto max-w-4xl space-y-8">
+            <header className="space-y-4 border-b border-kardashev-black/10 pb-6">
+              {video.categories.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {video.categories.map(({ category }) => (
+                    <Link
+                      key={category.id}
+                      href={`/videos?category=${category.slug}`}
+                      className="border border-kardashev-black/15 bg-kardashev-offwhite px-2.5 py-1 text-xs font-medium text-kardashev-black hover:border-kardashev-black"
+                    >
+                      {category.name}
+                    </Link>
+                  ))}
+                </div>
+              )}
 
-            <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-kardashev-black sm:text-4xl">
-              {video.title}
-            </h1>
-          </header>
+              <h1 className="font-display text-3xl font-bold tracking-tight text-kardashev-black md:text-4xl">
+                {video.title}
+              </h1>
 
-          <div className="mt-8">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#595959]">
+                <span>By {video.uploader.fullName}</span>
+                <span aria-hidden="true">•</span>
+                <time dateTime={video.publishedAt ?? video.updatedAt}>
+                  {formatDate(video.publishedAt)}
+                </time>
+              </div>
+            </header>
+
             <LazyYouTubeEmbed
               title={video.title}
               youtubeVideoId={video.youtubeVideoId}
-              youtubeUrl={video.youtubeUrl}
-              duration={video.duration}
-              category={video.category}
+              youtubeUrl={youtubeUrl}
+              category={primaryCategory?.name}
             />
-          </div>
 
-          <div className="mt-8 space-y-6">
-            <p className="text-base leading-relaxed text-[#595959] sm:text-lg">
-              {video.description}
-            </p>
-
-            {video.keyTakeaways && video.keyTakeaways.length > 0 && (
-              <section className="border border-kardashev-black/15 bg-kardashev-white p-6">
-                <h2 className="font-display text-lg font-semibold text-kardashev-black">
-                  Key Topics Covered
+            {video.description && (
+              <section
+                aria-labelledby="video-overview-heading"
+                className="space-y-3 border border-kardashev-black/10 bg-kardashev-offwhite p-6"
+              >
+                <h2
+                  id="video-overview-heading"
+                  className="font-display text-lg font-semibold text-kardashev-black"
+                >
+                  Lecture Overview
                 </h2>
-                <ul className="mt-3 space-y-2 text-sm text-[#595959]">
-                  {video.keyTakeaways.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[#262626]">
+                  {video.description}
+                </p>
               </section>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-kardashev-black/10 pt-6">
               <Link
                 href="/videos"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-kardashev-black hover:underline"
+                className="inline-flex items-center gap-2 text-sm font-medium text-kardashev-black hover:text-kardashev-blue"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Back to Video Library</span>
+                <span>Back to Video Lectures</span>
               </Link>
 
               <a
-                href={video.youtubeUrl}
+                href={youtubeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-kardashev-black px-5 py-2.5 text-sm font-medium text-kardashev-white transition-colors hover:bg-kardashev-black/85"
+                className="inline-flex items-center gap-2 border border-kardashev-black/20 bg-kardashev-white px-4 py-2 text-sm font-medium text-kardashev-black transition-colors hover:bg-kardashev-offwhite"
               >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Watch on YouTube</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
-          </div>
+          </article>
         </div>
-      </article>
 
-      <section className="border-b border-kardashev-white/15 bg-kardashev-black text-kardashev-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-          <SectionHeading
-            dark
-            eyebrow="Continue Watching"
-            title="Related Videos"
-            actionLabel="All Videos"
-            actionHref="/videos"
-          />
-
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map((item) => (
-              <VideoCard key={item.slug} video={item} />
-            ))}
-          </div>
-        </div>
-      </section>
-    </>
+        {relatedCards.length > 0 && (
+          <section className="space-y-6 border-t border-kardashev-black/10 pt-10">
+            <SectionHeading
+              title="Related Lectures"
+              description="More sessions in this subject area."
+            />
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {relatedCards.map((item) => (
+                <VideoCard key={item.slug} video={item} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

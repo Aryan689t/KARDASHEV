@@ -288,9 +288,13 @@ Next.js renders the article
 ### API conventions
 
 - API prefix: `/api/v1`
-- Implemented modules: `health`, `auth` (`/me`), `categories`, `articles`, and `resources` (public read-only + protected CRUD/publish/unpublish).
+- Implemented modules: `health`, `auth` (`/me`), `categories`, `articles`, `resources`, `updates`, `questions` (Question Bank CMS), `quizzes` (Timed Mock Test Engine), and `videos` (public read-only + protected CRUD/publish/unpublish).
 - Current Affairs CMS connected end-to-end: `/admin/current-affairs` (Tiptap JSONB editor) and public `/current-affairs` + `/current-affairs/[slug]` (`TiptapRenderer`) backed by Express + Prisma + Supabase PostgreSQL.
 - Study Resources CMS connected end-to-end: `/admin/study-resources` and public `/study-resources` + `/study-resources/[slug]` backed by Express + Prisma, supporting both Supabase Storage PDF uploads (`POST /api/v1/resources/upload` into `SUPABASE_STORAGE_BUCKET`, with magic-byte/20 MB validation and orphan cleanup on replace/delete) and external URLs (`fileType = "text/uri-list"`).
+- Videos CMS connected end-to-end: `/admin/videos` and public `/videos` + `/videos/[slug]` backed by Express + Prisma + Supabase PostgreSQL; accepts 11-character YouTube video IDs or supported YouTube URLs (`youtube.com`, `youtu.be`, `youtube-nocookie.com`) and stores only the extracted video ID. Non-destructive YouTube channel draft sync (`POST /api/v1/videos/sync-youtube`) is implemented and verified with mocked tests, but live sync is intentionally deferred as a pending product decision (`YOUTUBE_API_KEY` is not configured and no live channel videos have been imported until Aryan and Satender confirm whether YouTube videos should appear on the website).
+- Exam Updates CMS connected end-to-end: `/admin/updates` and public `/updates` + `/updates/[slug]` backed by Express + Prisma + Supabase PostgreSQL (`Update` + `UpdateCategory`), validating HTTP/HTTPS `officialUrl` values, supporting `notificationDate` and `deadline`, and computing `isExpired` dynamically from `deadline`.
+- Question Bank CMS connected end-to-end: `/admin/questions` and public `/practice/questions` + `/practice/questions/[slug]` backed by Express + Prisma + Supabase PostgreSQL (`Question` + `QuestionOption` + `QuestionCategory` + `QuizQuestion`); public `GET` endpoints omit `isCorrect` and `explanation`, and `POST /api/v1/questions/:slug/check` grades answers server-side before revealing correctness and explanation.
+- Timed Mock Test Engine connected end-to-end: `/admin/quizzes` and public `/practice/tests` + `/practice/tests/[slug]` backed by Express + Prisma (`Quiz`, `QuizQuestion`, `QuizAttempt`, `QuizAnswer`). Anonymous attempts use cryptographically random tokens (stored as SHA-256 hashes in DB) kept exclusively in per-attempt first-party `HttpOnly` cookies via Next.js Route Handler proxies (`/api/practice/...`) with same-origin CSRF checks, server-authoritative `expiresAt` + 10s submission grace window, integer basis-point scoring, and non-destructive reattempts (preserving historical attempts and allowing students to view previous results or confirm a new timed attempt).
 - Data format: JSON.
 - Communication: HTTPS.
 - Authentication: Supabase access token where required.
@@ -355,6 +359,13 @@ The Express backend will be the primary application data-access layer.
 The frontend must not use privileged database credentials.
 
 The backend will use appropriately scoped Supabase credentials and enforce authorization.
+
+#### Connection Pooling & Production Lifecycle
+
+- **Single PrismaClient Singleton:** `apps/api/src/config/prisma.ts` exports a single shared `PrismaClient` instance per API process (stored on `globalThis` in non-production to prevent hot-reload exhaustion). Per-request `PrismaClient` instantiation is prohibited.
+- **Connection Mode:** Production connects to Supabase Mumbai (`ap-south-1`) via Supabase Supavisor **Session Pooler** on port `5432`, which supports prepared statements and direct `prisma migrate deploy` execution without a separate `DIRECT_URL`.
+- **Single-Instance Pool Bounds:** For a single initial Render API instance, `DATABASE_URL` should specify `?sslmode=require&connection_limit=5&pool_timeout=15`. During zero-downtime Render deployments, the old and new instances briefly overlap at `2 × 5 = 10` connections.
+- **Horizontal Scaling Guidance:** Total database connections equal `instances × connection_limit`. When scaling beyond 1–2 Render API instances, either reduce `connection_limit` per instance or switch runtime `DATABASE_URL` to Supabase Transaction Pooler (port `6543` with `?pgbouncer=true`) and configure `directUrl = env("DIRECT_URL")` (port `5432`) in `schema.prisma` for migrations.
 
 ---
 
@@ -733,3 +744,65 @@ The system should be simple enough to build and maintain while providing a relia
 3. The application should remain secure, understandable and maintainable as it grows.
 
 The goal is not to build the most complicated architecture. The goal is to build a dependable educational platform that solves the actual needs of the academy.
+
+---
+
+# 19. Monitoring, Logging, and Health Checks
+
+### Error Observability (Sentry)
+
+- **Backend (`apps/api`):** Uses `@sentry/node` initialized in `apps/api/src/config/sentry.ts` and invoked at startup in `apps/api/src/server.ts`. Captures unhandled exceptions and unexpected `500` API errors in `errorHandler.ts` (expected `4xx` `AppError` and CORS rejections are not reported to avoid noise and duplicate reporting).
+- **Frontend (`apps/web`):** Uses `@sentry/nextjs` across Next.js 15 App Router server (`sentry.server.config.ts`), edge (`sentry.edge.config.ts`), instrumentation (`src/instrumentation.ts`), client (`src/instrumentation-client.ts`), and error boundaries (`src/app/error.tsx`, `src/app/global-error.tsx`).
+- **Graceful Degradation:** When `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are not configured, Sentry remains disabled with zero runtime errors.
+- **Data Sanitization:** Both backend and frontend configure `beforeSend` filters that strip `request.data`, `cookies`, `authorization`, `x-attempt-token`, sensitive query parameters, user PII (`email`, `ip_address`, `username`), and `postgresql://`, Bearer, or JWT strings.
+
+### Structured Logging & Correlation IDs
+
+- `requestLogger.ts` assigns a validated `X-Request-Id` (from incoming `x-request-id` or `crypto.randomUUID()`), echoes it in the `X-Request-Id` response header, and emits structured JSON log lines containing `level`, `timestamp`, `service`, `requestId`, `method`, `path`, `statusCode`, and `durationMs`.
+- Request bodies, query strings, authorization headers, and cookies are never logged.
+
+### Render Health Checks
+
+- `GET /api/v1/health` and `GET /api/v1/health/ready`: Lightweight database readiness check (`SELECT 1`), returning `200` when connected or `503` when degraded, with sanitized error messages (never exposing database URLs, credentials, or stack traces). Recommended for Render's Health Check Path (`/api/v1/health`).
+- `GET /api/v1/health/live`: Pure process liveness probe returning `200` without querying PostgreSQL.
+
+---
+
+# 20. Backup and Disaster Recovery Readiness
+
+> [!NOTE]
+> **Verification Status:** The exact Supabase project plan (Free vs. Pro), automated database backup schedule, Point-in-Time Recovery (PITR) status, and retention period **could not be verified** from the repository and require manual inspection in the Supabase Dashboard.
+
+### Backup Coverage Matrix
+
+| Asset | Current Status / Source of Truth | Automatic Backup Coverage | Verified? |
+|---|---|---|---|
+| **PostgreSQL Database** (`public` & `auth` schemas) | Supabase PostgreSQL (`ap-south-1`), managed via Prisma migrations (`0001_init`, `20261220211000_question_bank_cms`, `20261220213500_mock_test_engine`, `20261221002000_enable_rls_public_tables`) | Depends on Supabase plan (Free: no automated scheduled backups; Pro: daily backups, optional PITR) | **Unverified** — check Supabase Dashboard → Database → Backups |
+| **Supabase Storage Objects** (`study-resources` PDFs) | Stored in Supabase Storage bucket `study-resources` under UUID paths | **Not included** in PostgreSQL backups (DB backups only store `storage.objects` metadata, not binary PDFs) | **Verified gap** — requires separate object backup/mirroring |
+| **Application Code & Migrations** | Git repository (`apps/web`, `apps/api`, `apps/api/prisma/migrations`, `docs/`) | Versioned in Git remote | **Verified** |
+| **Environment Configuration** | Render service env vars + local `.env` / `.env.local` (`.env.example` templates in Git) | **Not backed up automatically** (secrets are excluded from Git) | **Manual backup required** (secure password manager / vault) |
+| **Error Observability (Sentry)** | Sentry SaaS (when `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` configured) | Managed by Sentry retention policy | **Unverified** — pending Sentry project creation |
+
+### Content Deletion & Historical Attempt Protection
+
+- **Protected Historical Data:** `QuizAttempt.quiz` and `QuizQuestion.question` use `onDelete: Restrict`. `quiz.service.ts` (`deleteQuiz`) blocks deleting any mock test with recorded attempts (`409 QUIZ_HAS_ATTEMPTS`), and `question.service.ts` (`deleteQuestion`) blocks deleting any question assigned to a quiz (`409 QUESTION_IN_USE`).
+- **Hard-Delete Risk:** `deleteArticle`, `deleteUpdate`, `deleteVideo`, and `deleteResource` execute hard deletes (`prisma.*.delete`). Deleting or replacing a uploaded PDF in `resource.service.ts` also calls `storageService.removeStoredFile`, permanently deleting the file from `study-resources`.
+
+### Recovery Procedures
+
+1. **Full Database Loss:**
+   - If Supabase Pro daily backups / PITR are active: restore to a new/target timestamp or staging project via Supabase Dashboard, verify row counts and `_prisma_migrations`, then update `DATABASE_URL` if a new database host is provisioned.
+   - If restoring from a logical `pg_dump` export: provision a clean PostgreSQL instance, run `npx prisma migrate deploy` (or restore full custom-format dump with `pg_restore` including `auth` and `public` schemas), and verify RLS is enabled on all 20 `public` tables.
+   - **Avoiding newer data loss:** Never overwrite production blindly with an older snapshot. Restore the backup into a **staging/temporary database** first, extract only the missing records (`INSERT ... ON CONFLICT DO NOTHING`), or use PITR to a timestamp immediately before the incident.
+2. **Accidental Content Deletion:**
+   - For Articles, Updates, Videos, or Questions without `Restrict` blocks: restore the deleted row(s) from the latest staging-restored backup into production. Recommend preferring **Unpublish / Archive** (`PublishStatus.archived`) over Delete in admin workflows.
+3. **Supabase Storage Object Loss (`study-resources`):**
+   - Keep a local/offline archive (or secondary S3/R2 sync) of all uploaded PDFs mapped to their `storagePath` (`resources.file_path`). If an object is deleted or corrupted, re-upload the PDF to the exact `file_path` in `study-resources` (or update the `Resource` record via Admin CMS).
+4. **Application & Environment Restore:**
+   - Redeploy `apps/api` and `apps/web` from Git on Render, restore environment variables from the team's secure secrets vault using `.env.example` as the checklist, and verify `GET /api/v1/health` returns `200`.
+
+### Recommended Backup Policy (Early-Stage Educational Platform)
+
+- **Database:** Supabase Pro daily automated backups (minimum 7-day retention) plus a weekly manual `pg_dump` stored encrypted offline before major releases/migrations.
+- **Storage (`study-resources`):** Maintain an encrypted local/cloud mirror of all published PDFs (or enable periodic bucket sync) before publishing.
+- **Pre-Launch Verification:** Verify Supabase plan & backup status in Dashboard, test restoring a `pg_dump` to a scratch database, verify `GET /api/v1/health` after restore, and confirm all Render secrets are recorded in a password manager.

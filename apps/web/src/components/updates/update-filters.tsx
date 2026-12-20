@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { UPDATE_CATEGORIES } from "@/data/updates-placeholders";
+import type { ArticleCategoryDto } from "@/types/articles";
 import { cn } from "@/lib/utils";
 
 interface UpdateFiltersProps {
-  activeCategory?: string;
+  categories: ArticleCategoryDto[];
+  activeCategorySlug?: string;
   activeQuery?: string;
   activeSort: "latest" | "older";
 }
@@ -23,7 +24,8 @@ function buildFilterUrl(params: {
 }
 
 export function UpdateFilters({
-  activeCategory,
+  categories,
+  activeCategorySlug,
   activeQuery,
   activeSort,
 }: UpdateFiltersProps) {
@@ -37,8 +39,8 @@ export function UpdateFilters({
           role="search"
           aria-label="Search exam updates"
         >
-          {activeCategory && (
-            <input type="hidden" name="category" value={activeCategory} />
+          {activeCategorySlug && (
+            <input type="hidden" name="category" value={activeCategorySlug} />
           )}
           {activeSort !== "latest" && (
             <input type="hidden" name="sort" value={activeSort} />
@@ -69,7 +71,7 @@ export function UpdateFilters({
           {activeQuery && (
             <Link
               href={buildFilterUrl({
-                category: activeCategory,
+                category: activeCategorySlug,
                 sort: activeSort,
               })}
               className="inline-flex h-10 items-center gap-1 border border-kardashev-black/20 bg-kardashev-white px-3 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
@@ -87,7 +89,7 @@ export function UpdateFilters({
           </span>
           <Link
             href={buildFilterUrl({
-              category: activeCategory,
+              category: activeCategorySlug,
               q: activeQuery,
               sort: "latest",
             })}
@@ -103,7 +105,7 @@ export function UpdateFilters({
           </Link>
           <Link
             href={buildFilterUrl({
-              category: activeCategory,
+              category: activeCategorySlug,
               q: activeQuery,
               sort: "older",
             })}
@@ -123,23 +125,23 @@ export function UpdateFilters({
       <nav aria-label="Update categories" className="flex flex-wrap gap-2">
         <Link
           href={buildFilterUrl({ q: activeQuery, sort: activeSort })}
-          aria-current={!activeCategory ? "true" : undefined}
+          aria-current={!activeCategorySlug ? "true" : undefined}
           className={cn(
             "border px-3 py-1.5 text-xs font-medium transition-colors",
-            !activeCategory
+            !activeCategorySlug
               ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
               : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
           )}
         >
           All Categories
         </Link>
-        {UPDATE_CATEGORIES.map((category) => {
-          const isActive = activeCategory === category;
+        {categories.map((category) => {
+          const isActive = activeCategorySlug === category.slug;
           return (
             <Link
-              key={category}
+              key={category.id}
               href={buildFilterUrl({
-                category,
+                category: category.slug,
                 q: activeQuery,
                 sort: activeSort,
               })}
@@ -151,7 +153,7 @@ export function UpdateFilters({
                   : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
               )}
             >
-              {category}
+              {category.name}
             </Link>
           );
         })}

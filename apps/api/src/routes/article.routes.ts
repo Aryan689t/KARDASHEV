@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from "express";
 import { createArticleController } from "../controllers/article.controller";
 import { authenticate } from "../middleware/authenticate";
 import { authorize } from "../middleware/authorize";
+import { adminWriteLimiter } from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import { articleService, type ArticleService } from "../services/article.service";
 import {
@@ -22,6 +23,7 @@ export function createArticleRouter(
     authMiddleware,
     authorize("educator", "technical_admin"),
   ];
+  const requireAdminWrite = [...requireAdmin, adminWriteLimiter];
 
   // Admin routes (registered before /:slug to avoid route collision)
   router.get(
@@ -40,84 +42,84 @@ export function createArticleRouter(
 
   router.post(
     "/",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ body: createArticleBodySchema }),
     controller.create
   );
 
   router.post(
     "/admin",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ body: createArticleBodySchema }),
     controller.create
   );
 
   router.patch(
     "/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema, body: updateArticleBodySchema }),
     controller.update
   );
 
   router.patch(
     "/admin/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema, body: updateArticleBodySchema }),
     controller.update
   );
 
   router.patch(
     "/:id/publish",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.publish
   );
 
   router.patch(
     "/admin/:id/publish",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.publish
   );
 
   router.patch(
     "/:id/unpublish",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.unpublish
   );
 
   router.patch(
     "/admin/:id/unpublish",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.unpublish
   );
 
   router.patch(
     "/:id/archive",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.archive
   );
 
   router.patch(
     "/admin/:id/archive",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.archive
   );
 
   router.delete(
     "/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.remove
   );
 
   router.delete(
     "/admin/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.remove
   );

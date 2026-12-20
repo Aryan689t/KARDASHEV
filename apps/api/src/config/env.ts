@@ -13,7 +13,19 @@ const envSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((val) => (val && val.length > 0 ? val : undefined)),
+    .transform((val) => (val && val.length > 0 ? val : undefined))
+    .refine(
+      (val) => {
+        if (!val) return true;
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "postgresql:" || parsed.protocol === "postgres:";
+        } catch {
+          return false;
+        }
+      },
+      { message: "DATABASE_URL must be a valid postgresql:// or postgres:// URL" },
+    ),
   SUPABASE_URL: z
     .string()
     .trim()
@@ -32,6 +44,36 @@ const envSchema = z.object({
     .trim()
     .optional()
     .transform((val) => (val && val.length > 0 ? val : undefined)),
+  YOUTUBE_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
+  YOUTUBE_CHANNEL_HANDLE: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) =>
+      val && val.length > 0 ? val : "@SATENDERGEOTECHUPSC"
+    ),
+  SENTRY_DSN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined))
+    .refine((val) => !val || z.string().url().safeParse(val).success, {
+      message: "SENTRY_DSN must be a valid URL",
+    }),
+  SENTRY_ENVIRONMENT: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce
+    .number()
+    .min(0)
+    .max(1)
+    .default(0.1),
 });
 
 const parsed = envSchema.safeParse(process.env);

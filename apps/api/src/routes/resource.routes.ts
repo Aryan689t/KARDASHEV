@@ -4,6 +4,10 @@ import { createResourceController } from "../controllers/resource.controller";
 import { authenticate } from "../middleware/authenticate";
 import { authorize } from "../middleware/authorize";
 import { AppError } from "../middleware/errorHandler";
+import {
+  adminWriteLimiter,
+  pdfUploadLimiter,
+} from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import {
   resourceService,
@@ -65,11 +69,13 @@ export function createResourceRouter(
     authMiddleware,
     authorize("educator", "technical_admin"),
   ];
+  const requireAdminWrite = [...requireAdmin, adminWriteLimiter];
 
   // Upload PDF to Supabase Storage (before /:slug)
   router.post(
     "/upload",
     ...requireAdmin,
+    pdfUploadLimiter,
     handlePdfUpload,
     controller.uploadPdf
   );
@@ -91,35 +97,35 @@ export function createResourceRouter(
 
   router.post(
     "/",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ body: createResourceBodySchema }),
     controller.create
   );
 
   router.patch(
     "/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema, body: updateResourceBodySchema }),
     controller.update
   );
 
   router.patch(
     "/:id/publish",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.publish
   );
 
   router.patch(
     "/:id/unpublish",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.unpublish
   );
 
   router.delete(
     "/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.remove
   );

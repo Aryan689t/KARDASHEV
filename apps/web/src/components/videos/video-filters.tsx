@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { VIDEO_CATEGORIES } from "@/data/videos-placeholders";
+import type { ArticleCategoryDto } from "@/types/articles";
 import { cn } from "@/lib/utils";
 
 interface VideoFiltersProps {
-  activeCategory?: string;
+  categories: ArticleCategoryDto[];
+  activeCategorySlug?: string;
   activeQuery?: string;
 }
 
@@ -17,7 +18,8 @@ function buildFilterUrl(params: { category?: string; q?: string }) {
 }
 
 export function VideoFilters({
-  activeCategory,
+  categories,
+  activeCategorySlug,
   activeQuery,
 }: VideoFiltersProps) {
   return (
@@ -29,8 +31,8 @@ export function VideoFilters({
         role="search"
         aria-label="Search video lectures"
       >
-        {activeCategory && (
-          <input type="hidden" name="category" value={activeCategory} />
+        {activeCategorySlug && (
+          <input type="hidden" name="category" value={activeCategorySlug} />
         )}
         <label htmlFor="video-search" className="sr-only">
           Search video lectures by title or keyword
@@ -57,7 +59,7 @@ export function VideoFilters({
         </button>
         {activeQuery && (
           <Link
-            href={buildFilterUrl({ category: activeCategory })}
+            href={buildFilterUrl({ category: activeCategorySlug })}
             className="inline-flex h-10 items-center gap-1 border border-kardashev-black/20 bg-kardashev-white px-3 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
             aria-label="Clear search"
           >
@@ -70,22 +72,25 @@ export function VideoFilters({
       <nav aria-label="Video categories" className="flex flex-wrap gap-2">
         <Link
           href={buildFilterUrl({ q: activeQuery })}
-          aria-current={!activeCategory ? "true" : undefined}
+          aria-current={!activeCategorySlug ? "true" : undefined}
           className={cn(
             "border px-3 py-1.5 text-xs font-medium transition-colors",
-            !activeCategory
+            !activeCategorySlug
               ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
               : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
           )}
         >
           All Categories
         </Link>
-        {VIDEO_CATEGORIES.map((category) => {
-          const isActive = activeCategory === category;
+        {categories.map((category) => {
+          const isActive = activeCategorySlug === category.slug;
           return (
             <Link
-              key={category}
-              href={buildFilterUrl({ category, q: activeQuery })}
+              key={category.id}
+              href={buildFilterUrl({
+                category: category.slug,
+                q: activeQuery,
+              })}
               aria-current={isActive ? "true" : undefined}
               className={cn(
                 "border px-3 py-1.5 text-xs font-medium transition-colors",
@@ -94,7 +99,7 @@ export function VideoFilters({
                   : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
               )}
             >
-              {category}
+              {category.name}
             </Link>
           );
         })}

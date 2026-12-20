@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from "express";
 import { createCategoryController } from "../controllers/category.controller";
 import { authenticate } from "../middleware/authenticate";
 import { authorize } from "../middleware/authorize";
+import { adminWriteLimiter } from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import { categoryService, type CategoryService } from "../services/category.service";
 import {
@@ -22,6 +23,7 @@ export function createCategoryRouter(
     authMiddleware,
     authorize("educator", "technical_admin"),
   ];
+  const requireAdminWrite = [...requireAdmin, adminWriteLimiter];
 
   // Public
   router.get(
@@ -40,28 +42,28 @@ export function createCategoryRouter(
 
   router.post(
     "/",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ body: createCategoryBodySchema }),
     controller.create
   );
 
   router.patch(
     "/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema, body: updateCategoryBodySchema }),
     controller.update
   );
 
   router.patch(
     "/:id/status",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema, body: updateCategoryStatusBodySchema }),
     controller.updateStatus
   );
 
   router.delete(
     "/:id",
-    ...requireAdmin,
+    ...requireAdminWrite,
     validate({ params: uuidParamSchema }),
     controller.remove
   );

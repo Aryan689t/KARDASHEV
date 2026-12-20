@@ -11,6 +11,7 @@ declare global {
   namespace Express {
     interface Request {
       auth?: AuthenticatedAdmin;
+      requestId?: string;
     }
   }
 }

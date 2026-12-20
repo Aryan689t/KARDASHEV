@@ -60,6 +60,23 @@ export default async function PracticePage({
           examination papers.
         </p>
 
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          <Link
+            href="/practice/questions"
+            className={buttonVariants({ size: "sm" })}
+          >
+            <span>Browse Question Bank</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/practice/tests"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <span>Timed Mock Tests</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
         <div className="mt-8">
           <PracticeFilters activeSubject={activeSubject} />
         </div>

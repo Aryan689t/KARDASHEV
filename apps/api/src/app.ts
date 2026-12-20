@@ -1,27 +1,50 @@
 import cors from "cors";
 import express from "express";
+import helmet from "helmet";
 import { corsOptions } from "./config/cors";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFoundHandler } from "./middleware/notFoundHandler";
+import {
+  publicApiLimiter,
+  type RateLimiters,
+} from "./middleware/rateLimit";
 import { requestLogger } from "./middleware/requestLogger";
 import { authRouter } from "./routes/auth.routes";
 import { articleRouter } from "./routes/article.routes";
 import { categoryRouter } from "./routes/category.routes";
 import { healthRouter } from "./routes/health.routes";
+import { questionRouter } from "./routes/question.routes";
+import { quizRouter } from "./routes/quiz.routes";
 import { resourceRouter } from "./routes/resource.routes";
+import { updateRouter } from "./routes/update.routes";
+import { videoRouter } from "./routes/video.routes";
 
-export function createApp() {
+export function createApp(limiters?: Partial<RateLimiters>) {
   const app = express();
 
+  // Trust a single reverse-proxy hop (e.g., Render load balancer) so req.ip
+  // resolves to the client IP without trusting arbitrary client-spoofed hops.
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    })
+  );
   app.use(cors(corsOptions));
   app.use(express.json());
   app.use(requestLogger);
 
+  app.use("/api/v1", limiters?.publicApiLimiter ?? publicApiLimiter);
   app.use("/api/v1/health", healthRouter);
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/categories", categoryRouter);
   app.use("/api/v1/articles", articleRouter);
+  app.use("/api/v1/questions", questionRouter);
+  app.use("/api/v1/quizzes", quizRouter);
   app.use("/api/v1/resources", resourceRouter);
+  app.use("/api/v1/updates", updateRouter);
+  app.use("/api/v1/videos", videoRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

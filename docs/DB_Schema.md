@@ -456,30 +456,37 @@ Stores quiz information.
 
 ---
 
-# 12. Questions Table
+# 12. Questions, Quiz Questions & Question Categories Tables
 
 **Table:** `questions`
 
-Stores individual MCQ questions associated with quizzes.
+Stores independently managed, reusable MCQ questions for both the Question Bank (`/practice/questions`) and timed mock tests (`quizzes`).
 
 ### Columns
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
 | id | UUID | Primary Key | Unique question ID |
-| quiz_id | UUID | FK to quizzes.id | Associated quiz |
+| quiz_id | UUID | NULL, FK to quizzes.id | Transitional compatibility link |
+| slug | VARCHAR(280) | UNIQUE, NOT NULL | URL-friendly identifier |
 | question_text | TEXT | NOT NULL | Question statement |
 | explanation | TEXT | NULL | Explanation of the answer |
+| difficulty | QuestionDifficulty | DEFAULT 'moderate' | `foundation`, `moderate`, or `advanced` |
+| topic | VARCHAR(150) | NULL | Sub-topic label |
 | marks | NUMERIC(5,2) | DEFAULT 1 | Marks for correct answer |
 | negative_marks | NUMERIC(5,2) | DEFAULT 0 | Penalty for incorrect answer |
-| display_order | INTEGER | NOT NULL | Question sequence |
+| display_order | INTEGER | NULL | Transitional legacy sequence |
+| status | PublishStatus | DEFAULT 'draft' | `draft`, `published`, or `archived` |
+| created_by | UUID | FK to profiles.id | Authoring administrator |
+| published_at | TIMESTAMPTZ | NULL | Publication timestamp |
 | created_at | TIMESTAMPTZ | DEFAULT NOW() | Creation timestamp |
 | updated_at | TIMESTAMPTZ | DEFAULT NOW() | Last update |
 
-### Relationships
+**Table:** `quiz_questions` — Composite PK `(quiz_id, question_id)` with unique `(quiz_id, display_order)` linking reusable questions to mock tests (backfilled from legacy `questions.quiz_id` in migration `20261220211000_question_bank_cms`), plus optional `marks_override` and `negative_marks_override` (`20261220213500_mock_test_engine`).
 
-- One quiz has multiple questions.
-- One question has multiple answer options.
+**Tables:** `quiz_attempts` & `quiz_answers` (`20261220213500_mock_test_engine`) — Store anonymous timed mock test attempts (`attempt_token_hash` SHA-256 unique, `status` `in_progress | submitted | expired`, `started_at`, `expires_at`, `submitted_at`, `score`, `correct_count`, `incorrect_count`, `unattempted_count`) and autosaved answers (`(attempt_id, question_id)` unique).
+
+**Table:** `question_categories` — Composite PK `(question_id, category_id)` linking questions to `categories` where `content_type = 'question'`.
 
 ---
 
