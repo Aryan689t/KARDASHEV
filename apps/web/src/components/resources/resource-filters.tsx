@@ -1,32 +1,37 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import {
-  RESOURCE_SUBJECTS,
-  RESOURCE_TYPES,
-} from "@/data/resources-placeholders";
 import { cn } from "@/lib/utils";
+import type { ArticleCategoryDto } from "@/types/articles";
+import type { ResourceFileType } from "@/types/resources";
 
 interface ResourceFiltersProps {
-  activeSubject?: string;
-  activeType?: string;
+  categories: ArticleCategoryDto[];
+  activeCategorySlug?: string;
+  activeType?: ResourceFileType;
   activeQuery?: string;
 }
 
+const RESOURCE_TYPE_OPTIONS: { label: string; value: ResourceFileType }[] = [
+  { label: "External Link", value: "text/uri-list" },
+  { label: "PDF URL", value: "application/pdf" },
+];
+
 function buildFilterUrl(params: {
-  subject?: string;
-  type?: string;
+  category?: string;
+  fileType?: ResourceFileType;
   q?: string;
 }) {
   const sp = new URLSearchParams();
-  if (params.subject) sp.set("subject", params.subject);
-  if (params.type) sp.set("type", params.type);
+  if (params.category) sp.set("category", params.category);
+  if (params.fileType) sp.set("fileType", params.fileType);
   if (params.q) sp.set("q", params.q);
   const qs = sp.toString();
   return qs ? `/study-resources?${qs}` : "/study-resources";
 }
 
 export function ResourceFilters({
-  activeSubject,
+  categories,
+  activeCategorySlug,
   activeType,
   activeQuery,
 }: ResourceFiltersProps) {
@@ -40,14 +45,14 @@ export function ResourceFilters({
           role="search"
           aria-label="Search study resources"
         >
-          {activeSubject && (
-            <input type="hidden" name="subject" value={activeSubject} />
+          {activeCategorySlug && (
+            <input type="hidden" name="category" value={activeCategorySlug} />
           )}
           {activeType && (
-            <input type="hidden" name="type" value={activeType} />
+            <input type="hidden" name="fileType" value={activeType} />
           )}
           <label htmlFor="resource-search" className="sr-only">
-            Search resources by title, topic, or keyword
+            Search resources by title or keyword
           </label>
           <div className="relative flex-1">
             <Search
@@ -59,7 +64,7 @@ export function ResourceFilters({
               name="q"
               type="search"
               defaultValue={activeQuery ?? ""}
-              placeholder="Search by title, topic, or keyword..."
+              placeholder="Search by title or keyword..."
               className="h-10 w-full border border-kardashev-black/20 bg-kardashev-white pl-9 pr-3 text-sm text-kardashev-black placeholder:text-[#595959] focus:border-kardashev-black focus:outline-none"
             />
           </div>
@@ -72,8 +77,8 @@ export function ResourceFilters({
           {activeQuery && (
             <Link
               href={buildFilterUrl({
-                subject: activeSubject,
-                type: activeType,
+                category: activeCategorySlug,
+                fileType: activeType,
               })}
               className="inline-flex h-10 items-center gap-1 border border-kardashev-black/20 bg-kardashev-white px-3 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
               aria-label="Clear search"
@@ -92,7 +97,10 @@ export function ResourceFilters({
             Type:
           </span>
           <Link
-            href={buildFilterUrl({ subject: activeSubject, q: activeQuery })}
+            href={buildFilterUrl({
+              category: activeCategorySlug,
+              q: activeQuery,
+            })}
             aria-current={!activeType ? "true" : undefined}
             className={cn(
               "border px-3 py-1.5 text-xs font-medium transition-colors",
@@ -103,14 +111,14 @@ export function ResourceFilters({
           >
             All
           </Link>
-          {RESOURCE_TYPES.map((type) => {
-            const isActive = activeType === type;
+          {RESOURCE_TYPE_OPTIONS.map((typeOption) => {
+            const isActive = activeType === typeOption.value;
             return (
               <Link
-                key={type}
+                key={typeOption.value}
                 href={buildFilterUrl({
-                  subject: activeSubject,
-                  type,
+                  category: activeCategorySlug,
+                  fileType: typeOption.value,
                   q: activeQuery,
                 })}
                 aria-current={isActive ? "true" : undefined}
@@ -121,49 +129,51 @@ export function ResourceFilters({
                     : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
                 )}
               >
-                {type}
+                {typeOption.label}
               </Link>
             );
           })}
         </nav>
       </div>
 
-      <nav aria-label="Subject filters" className="flex flex-wrap gap-2">
-        <Link
-          href={buildFilterUrl({ type: activeType, q: activeQuery })}
-          aria-current={!activeSubject ? "true" : undefined}
-          className={cn(
-            "border px-3 py-1.5 text-xs font-medium transition-colors",
-            !activeSubject
-              ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
-              : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
-          )}
-        >
-          All Subjects
-        </Link>
-        {RESOURCE_SUBJECTS.map((subject) => {
-          const isActive = activeSubject === subject;
-          return (
-            <Link
-              key={subject}
-              href={buildFilterUrl({
-                subject,
-                type: activeType,
-                q: activeQuery,
-              })}
-              aria-current={isActive ? "true" : undefined}
-              className={cn(
-                "border px-3 py-1.5 text-xs font-medium transition-colors",
-                isActive
-                  ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
-                  : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
-              )}
-            >
-              {subject}
-            </Link>
-          );
-        })}
-      </nav>
+      {categories.length > 0 && (
+        <nav aria-label="Category filters" className="flex flex-wrap gap-2">
+          <Link
+            href={buildFilterUrl({ fileType: activeType, q: activeQuery })}
+            aria-current={!activeCategorySlug ? "true" : undefined}
+            className={cn(
+              "border px-3 py-1.5 text-xs font-medium transition-colors",
+              !activeCategorySlug
+                ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
+                : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
+            )}
+          >
+            All Categories
+          </Link>
+          {categories.map((category) => {
+            const isActive = activeCategorySlug === category.slug;
+            return (
+              <Link
+                key={category.id}
+                href={buildFilterUrl({
+                  category: category.slug,
+                  fileType: activeType,
+                  q: activeQuery,
+                })}
+                aria-current={isActive ? "true" : undefined}
+                className={cn(
+                  "border px-3 py-1.5 text-xs font-medium transition-colors",
+                  isActive
+                    ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
+                    : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
+                )}
+              >
+                {category.name}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

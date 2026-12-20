@@ -4,9 +4,13 @@ import { ArticleCard } from "@/components/cards/article-card";
 import { ArticleFilters } from "@/components/current-affairs/article-filters";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import {
-  CURRENT_AFFAIRS_CATEGORIES,
-  PLACEHOLDER_CURRENT_AFFAIRS,
-} from "@/data/current-affairs-placeholders";
+  listPublicArticleCategories,
+  listPublishedArticles,
+} from "@/services/articles.service";
+import type { ArticleCategoryDto } from "@/types/articles";
+import type { ArticlePreview } from "@/types/content";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Current Affairs",
@@ -14,7 +18,7 @@ export const metadata: Metadata = {
     "Examination-oriented news analysis and important developments for UPSC and State PCS aspirants.",
 };
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 9;
 
 interface CurrentAffairsPageProps {
   searchParams: Promise<{
@@ -40,43 +44,58 @@ function buildPageUrl(params: {
   return qs ? `/current-affairs?${qs}` : "/current-affairs";
 }
 
+function formatPublishedDate(dateStr: string | null): string {
+  if (!dateStr) return "Published";
+  return new Date(dateStr).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default async function CurrentAffairsPage({
   searchParams,
 }: CurrentAffairsPageProps) {
   const resolved = await searchParams;
-  const activeCategory = CURRENT_AFFAIRS_CATEGORIES.find(
-    (c) => c === resolved.category
-  );
+  const activeCategorySlug = resolved.category?.trim() || undefined;
   const activeQuery = resolved.q?.trim() || undefined;
   const activeSort: "latest" | "older" =
     resolved.sort === "older" ? "older" : "latest";
-
-  const filtered = PLACEHOLDER_CURRENT_AFFAIRS.filter((article) => {
-    if (activeCategory && article.category !== activeCategory) return false;
-    if (activeQuery) {
-      const needle = activeQuery.toLowerCase();
-      const haystack =
-        `${article.title} ${article.excerpt} ${article.category}`.toLowerCase();
-      if (!haystack.includes(needle)) return false;
-    }
-    return true;
-  }).sort((a, b) =>
-    activeSort === "latest"
-      ? b.sortOrder - a.sortOrder
-      : a.sortOrder - b.sortOrder
-  );
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const parsedPage = Number(resolved.page ?? "1");
   const currentPage =
     Number.isFinite(parsedPage) && parsedPage >= 1
-      ? Math.min(Math.floor(parsedPage), totalPages)
+      ? Math.floor(parsedPage)
       : 1;
 
-  const paginated = filtered.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
-  );
+  let categories: ArticleCategoryDto[] = [];
+  let cards: ArticlePreview[] = [];
+  let totalPages = 1;
+  let backendUnavailable = false;
+
+  try {
+    const [catRes, articleRes] = await Promise.all([
+      listPublicArticleCategories(),
+      listPublishedArticles({
+        page: currentPage,
+        limit: PAGE_SIZE,
+        category: activeCategorySlug,
+        q: activeQuery,
+        sort: activeSort,
+      }),
+    ]);
+
+    categories = catRes;
+    totalPages = articleRes.pagination.totalPages;
+    cards = articleRes.items.map((item) => ({
+      slug: item.slug,
+      title: item.title,
+      category: item.categories[0]?.category.name ?? "Current Affairs",
+      publishedAt: formatPublishedDate(item.publishedAt),
+      excerpt: item.excerpt ?? "",
+    }));
+  } catch {
+    backendUnavailable = true;
+  }
 
   return (
     <section className="bg-kardashev-offwhite">
@@ -101,21 +120,25 @@ export default async function CurrentAffairsPage({
           </p>
         </div>
 
-        <p className="mt-6 border border-kardashev-black/15 bg-kardashev-white px-4 py-3 text-xs text-[#595959]">
-          Illustrative sample dataset: Articles below are placeholder entries
-          demonstrating layout, filtering, and study structure before backend
-          content publishing is connected.
-        </p>
-
         <div className="mt-8">
           <ArticleFilters
-            activeCategory={activeCategory}
+            categories={categories}
+            activeCategorySlug={activeCategorySlug}
             activeQuery={activeQuery}
             activeSort={activeSort}
           />
         </div>
 
-        {paginated.length === 0 ? (
+        {backendUnavailable ? (
+          <div className="mt-12 border border-kardashev-black/15 bg-kardashev-white p-10 text-center">
+            <p className="font-display text-lg font-semibold text-kardashev-black">
+              Unable to load Current Affairs right now.
+            </p>
+            <p className="mt-2 text-sm text-[#595959]">
+              Please ensure the backend API service is running and try again.
+            </p>
+          </div>
+        ) : cards.length === 0 ? (
           <div className="mt-12 border border-kardashev-black/15 bg-kardashev-white p-10 text-center">
             <p className="font-display text-lg font-semibold text-kardashev-black">
               No articles have been published in this category yet.
@@ -123,17 +146,19 @@ export default async function CurrentAffairsPage({
             <p className="mt-2 text-sm text-[#595959]">
               Try clearing your search or selecting another category.
             </p>
-            <Link
-              href="/current-affairs"
-              className="mt-6 inline-block border border-kardashev-black px-4 py-2 text-sm font-medium text-kardashev-black transition-colors hover:bg-kardashev-black hover:text-kardashev-white"
-            >
-              Reset filters
-            </Link>
+            {(activeCategorySlug || activeQuery) && (
+              <Link
+                href="/current-affairs"
+                className="mt-6 inline-block border border-kardashev-black px-4 py-2 text-sm font-medium text-kardashev-black transition-colors hover:bg-kardashev-black hover:text-kardashev-white"
+              >
+                Reset filters
+              </Link>
+            )}
           </div>
         ) : (
           <>
             <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {paginated.map((article) => (
+              {cards.map((article) => (
                 <ArticleCard key={article.slug} article={article} />
               ))}
             </div>
@@ -146,7 +171,7 @@ export default async function CurrentAffairsPage({
                 {currentPage > 1 ? (
                   <Link
                     href={buildPageUrl({
-                      category: activeCategory,
+                      category: activeCategorySlug,
                       q: activeQuery,
                       sort: activeSort,
                       page: currentPage - 1,
@@ -168,7 +193,7 @@ export default async function CurrentAffairsPage({
                 {currentPage < totalPages ? (
                   <Link
                     href={buildPageUrl({
-                      category: activeCategory,
+                      category: activeCategorySlug,
                       q: activeQuery,
                       sort: activeSort,
                       page: currentPage + 1,

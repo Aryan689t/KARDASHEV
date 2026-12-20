@@ -563,10 +563,11 @@ The primary database relationships are:
 | profiles → videos | One-to-many |
 | profiles → updates | One-to-many |
 | profiles → quizzes | One-to-many |
-| articles ↔ categories | Many-to-many |
-| resources → categories | Many-to-one initially |
-| videos ↔ categories | Many-to-many when required |
-| updates ↔ categories | Many-to-many when required |
+| articles ↔ categories | Many-to-many (`article_categories`) |
+| resources ↔ categories | Many-to-many (`resource_categories`) |
+| videos ↔ categories | Many-to-many (`video_categories`) |
+| updates ↔ categories | Many-to-many (`update_categories`) |
+| quizzes ↔ categories | Many-to-many (`quiz_categories`) |
 | quizzes → questions | One-to-many |
 | questions → question_options | One-to-many |
 
@@ -714,12 +715,12 @@ These should only be introduced when the associated product features are approve
 
 The following items must be finalized before production database implementation:
 
-1. Whether resources should support multiple categories from the beginning.
-2. Whether videos and updates need multiple categories.
+1. **Resolved:** Resources, videos, updates, and quizzes all use normalized many-to-many category junction tables (`resource_categories`, `video_categories`, `update_categories`, `quiz_categories`) matching `article_categories`, with `onDelete: Restrict` on `category_id` and creator foreign keys to prevent accidental deletion of educational content.
+2. **Resolved:** Single-answer MCQ integrity is enforced at the database level via partial unique index `question_options_one_correct_per_question_idx` (`WHERE is_correct = true`) and `CHECK` constraints in `apps/api/prisma/migrations/0001_init/migration.sql`.
 3. Whether anonymous quiz attempts should be persisted in the database.
 4. Exact administrator permissions.
 5. Final storage bucket names and access policies.
-6. Whether a dedicated ORM will be used.
+6. **Resolved:** Prisma ORM is confirmed (`apps/api/prisma/schema.prisma`).
 7. Whether article revisions or version history are required.
 8. Whether a separate tag system is needed in addition to categories.
 

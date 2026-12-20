@@ -287,7 +287,10 @@ Next.js renders the article
 
 ### API conventions
 
-- API prefix: `/api`
+- API prefix: `/api/v1`
+- Implemented modules: `health`, `auth` (`/me`), `categories`, `articles`, and `resources` (public read-only + protected CRUD/publish/unpublish).
+- Current Affairs CMS connected end-to-end: `/admin/current-affairs` (Tiptap JSONB editor) and public `/current-affairs` + `/current-affairs/[slug]` (`TiptapRenderer`) backed by Express + Prisma + Supabase PostgreSQL.
+- Study Resources CMS connected end-to-end: `/admin/study-resources` and public `/study-resources` + `/study-resources/[slug]` backed by Express + Prisma, supporting both Supabase Storage PDF uploads (`POST /api/v1/resources/upload` into `SUPABASE_STORAGE_BUCKET`, with magic-byte/20 MB validation and orphan cleanup on replace/delete) and external URLs (`fileType = "text/uri-list"`).
 - Data format: JSON.
 - Communication: HTTPS.
 - Authentication: Supabase access token where required.
@@ -391,6 +394,10 @@ sequenceDiagram
 - Restrict administrative API access by role.
 
 The backend must distinguish between authentication (who the user is) and authorization (what the user can do).
+
+In the implemented foundation:
+- Express verifies incoming `Bearer` tokens via `supabase.auth.getUser(token)`, then checks the `profiles` table (`is_active` and `role`: `educator` | `technical_admin`) and exposes `GET /api/v1/auth/me`.
+- Next.js manages SSR session cookies via `@supabase/ssr` middleware on `/admin/*`, provides `/admin/login`, and verifies admin access against `/api/v1/auth/me`.
 
 ---
 
@@ -705,7 +712,7 @@ The following decisions should be finalized during implementation planning:
 2. Final domain and API subdomain.
 3. Final administrator role permissions.
 4. Supabase storage bucket structure.
-5. Database access implementation and whether an ORM is needed.
+5. Database access implementation: Prisma confirmed (`apps/api/prisma/schema.prisma` and `0001_init` migration generated; live Supabase application pending credentials).
 6. Exact caching and revalidation strategy.
 7. Contact enquiry email notification provider.
 8. Backup and recovery strategy.

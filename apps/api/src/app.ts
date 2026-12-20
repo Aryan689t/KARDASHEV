@@ -8,6 +8,7 @@ import { authRouter } from "./routes/auth.routes";
 import { articleRouter } from "./routes/article.routes";
 import { categoryRouter } from "./routes/category.routes";
 import { healthRouter } from "./routes/health.routes";
+import { resourceRouter } from "./routes/resource.routes";
 
 export function createApp() {
   const app = express();
@@ -20,6 +21,7 @@ export function createApp() {
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/categories", categoryRouter);
   app.use("/api/v1/articles", articleRouter);
+  app.use("/api/v1/resources", resourceRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

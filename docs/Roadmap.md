@@ -92,26 +92,26 @@ KARDASHEV/
 
 ### Frontend
 
-- [ ] Initialize Next.js with TypeScript.
-- [ ] Configure Tailwind CSS.
-- [ ] Configure ESLint.
-- [ ] Install and configure shadcn/ui.
-- [ ] Set up Lucide icons.
-- [ ] Create the root layout.
-- [ ] Create a reusable component structure.
-- [ ] Set up public and admin route groups.
+- [x] Initialize Next.js with TypeScript.
+- [x] Configure Tailwind CSS.
+- [x] Configure ESLint.
+- [x] Install and configure shadcn/ui.
+- [x] Set up Lucide icons.
+- [x] Create the root layout.
+- [x] Create a reusable component structure.
+- [x] Set up public and admin route groups.
 
 ### Backend
 
-- [ ] Initialize Node.js with TypeScript.
-- [ ] Set up Express.
-- [ ] Configure development scripts.
-- [ ] Configure environment variables.
-- [ ] Add CORS configuration.
-- [ ] Add JSON parsing middleware.
-- [ ] Add centralized error handling.
-- [ ] Add request logging.
-- [ ] Create `/api/health`.
+- [x] Initialize Node.js with TypeScript.
+- [x] Set up Express.
+- [x] Configure development scripts.
+- [x] Configure environment variables.
+- [x] Add CORS configuration.
+- [x] Add JSON parsing middleware.
+- [x] Add centralized error handling.
+- [x] Add request logging.
+- [x] Create `/api/v1/health`.
 
 ### Completion criteria
 
@@ -129,25 +129,25 @@ KARDASHEV/
 
 ### Tasks
 
-- [ ] Create Supabase project in Mumbai region if available.
-- [ ] Configure PostgreSQL.
-- [ ] Configure Supabase Auth.
-- [ ] Configure Supabase Storage.
-- [ ] Set up environment variables.
-- [ ] Implement database connection strategy.
-- [ ] Create initial database migrations.
-- [ ] Implement database tables from `DATABASE_SCHEMA.md`.
+- [x] Create Supabase project in Mumbai region if available.
+- [x] Configure PostgreSQL.
+- [x] Configure Supabase Auth.
+- [x] Configure Supabase Storage (`study-resources` bucket + `POST /api/v1/resources/upload`).
+- [x] Set up environment variables.
+- [x] Implement database connection strategy.
+- [x] Create initial database migrations (SQL migration `0001_init` applied to Mumbai Supabase PostgreSQL).
+- [x] Implement database tables from `DATABASE_SCHEMA.md` (defined in `apps/api/prisma/schema.prisma`).
 - [ ] Configure Row Level Security policies.
 - [ ] Create educator and technical admin roles.
-- [ ] Test database connectivity.
+- [x] Test database connectivity.
 
 ### Authentication
 
-- [ ] Implement admin login.
-- [ ] Verify Supabase JWT tokens in Express.
-- [ ] Implement authorization middleware.
-- [ ] Protect admin APIs.
-- [ ] Handle expired sessions.
+- [x] Implement admin login (`/admin/login` with `@supabase/ssr`).
+- [x] Verify Supabase JWT tokens in Express (`supabase.auth.getUser` + `profiles` check).
+- [x] Implement authorization middleware (`authorize("educator", "technical_admin")`).
+- [x] Protect admin APIs (`/api/v1/auth/me`).
+- [x] Handle expired sessions (middleware refresh + 401/redirect).
 
 ### Completion criteria
 
@@ -213,10 +213,10 @@ KARDASHEV/
 
 | Module | Responsibilities |
 |---|---|
-| Auth | Admin authentication and authorization |
-| Articles | Create, edit, publish and retrieve articles |
-| Categories | Manage content categories |
-| Resources | Manage study materials and PDFs |
+| Auth | Admin authentication and authorization (Implemented `/api/v1/auth/me`) |
+| Articles | Create, edit, publish and retrieve articles (Implemented `/api/v1/articles`) |
+| Categories | Manage content categories (Implemented `/api/v1/categories`) |
+| Resources | Manage study materials and PDFs (Implemented `/api/v1/resources` + Supabase Storage PDF upload) |
 | Videos | Manage YouTube video metadata |
 | Updates | Manage UPSC and State PCS updates |
 | Quizzes | Manage questions and quizzes |
@@ -224,14 +224,19 @@ KARDASHEV/
 
 ### Tasks
 
-- [ ] Establish REST API conventions.
-- [ ] Implement request validation using Zod.
-- [ ] Create controllers and service layers.
-- [ ] Implement database queries.
-- [ ] Add pagination and filtering.
-- [ ] Add consistent API response formats.
-- [ ] Add centralized error handling.
+- [x] Establish REST API conventions (`/api/v1`).
+- [x] Implement request validation using Zod.
+- [x] Create controllers and service layers (`categories`, `articles`).
+- [ ] Implement database queries (remaining modules: `resources`, `videos`, `updates`, `quizzes`, `enquiries`).
+- [x] Add pagination and filtering (implemented on `/api/v1/articles`).
+- [x] Add consistent API response formats.
+- [x] Add centralized error handling.
 - [ ] Test APIs using Postman or Bruno.
+
+### Live Integration Audit Notes (Categories & Articles)
+
+- **Verified against Mumbai Supabase (`ap-south-1`)**: `prisma migrate status` confirms `0001_init` is up to date; `GET /api/v1/health` reports `database.status = "connected"`; live Category CRUD (create, update, activate/deactivate, duplicate `[contentType, slug]` `409`, cleanup) passed; unauthenticated `/api/v1/articles/admin` returns `401 AUTH_REQUIRED`, and Bearer requests fail closed with `503 AUTH_NOT_CONFIGURED` while `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are unset.
+- **Pending live verification**: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `apps/api/.env` and at least one active row in `profiles` are required to test authenticated `POST/PATCH/publish/archive/DELETE` article flows and transaction rollback end-to-end against live PostgreSQL.
 
 ### Completion criteria
 
@@ -256,10 +261,10 @@ KARDASHEV/
 
 ### Content management
 
-- [ ] Article management.
-- [ ] Rich-text article editor using Tiptap.
-- [ ] Draft and published states.
-- [ ] Resource management.
+- [x] Article management (`/admin/current-affairs`).
+- [x] Rich-text article editor using Tiptap.
+- [x] Draft and published states (publish/unpublish with validation).
+- [x] Resource management (`/admin/study-resources` — Supabase Storage PDF uploads + external URLs).
 - [ ] Video management.
 - [ ] UPSC and PCS updates management.
 - [ ] Quiz management.

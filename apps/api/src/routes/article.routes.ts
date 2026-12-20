@@ -39,10 +39,24 @@ export function createArticleRouter(
   );
 
   router.post(
+    "/",
+    ...requireAdmin,
+    validate({ body: createArticleBodySchema }),
+    controller.create
+  );
+
+  router.post(
     "/admin",
     ...requireAdmin,
     validate({ body: createArticleBodySchema }),
     controller.create
+  );
+
+  router.patch(
+    "/:id",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema, body: updateArticleBodySchema }),
+    controller.update
   );
 
   router.patch(
@@ -53,6 +67,13 @@ export function createArticleRouter(
   );
 
   router.patch(
+    "/:id/publish",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema }),
+    controller.publish
+  );
+
+  router.patch(
     "/admin/:id/publish",
     ...requireAdmin,
     validate({ params: uuidParamSchema }),
@@ -60,10 +81,38 @@ export function createArticleRouter(
   );
 
   router.patch(
+    "/:id/unpublish",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema }),
+    controller.unpublish
+  );
+
+  router.patch(
+    "/admin/:id/unpublish",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema }),
+    controller.unpublish
+  );
+
+  router.patch(
+    "/:id/archive",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema }),
+    controller.archive
+  );
+
+  router.patch(
     "/admin/:id/archive",
     ...requireAdmin,
     validate({ params: uuidParamSchema }),
     controller.archive
+  );
+
+  router.delete(
+    "/:id",
+    ...requireAdmin,
+    validate({ params: uuidParamSchema }),
+    controller.remove
   );
 
   router.delete(

@@ -20,7 +20,7 @@ The application will have a separate frontend and backend:
 - **Database:** PostgreSQL through Supabase
 - **Authentication:** Supabase Auth
 - **File Storage:** Supabase Storage
-- **ORM:** To be finalized (Supabase JS initially preferred)
+- **ORM:** Prisma (with Supabase PostgreSQL)
 - **Frontend Hosting:** Vercel
 - **Backend Hosting:** A suitable Node.js hosting provider
 
@@ -159,17 +159,21 @@ Example endpoints:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /api/articles | Fetch published articles |
-| GET | /api/articles/:slug | Fetch an individual article |
-| POST | /api/articles | Create an article |
-| PUT | /api/articles/:id | Update an article |
-| DELETE | /api/articles/:id | Delete an article |
-| GET | /api/resources | Fetch study resources |
-| POST | /api/contact | Submit a contact enquiry |
-| GET | /api/videos | Fetch video information |
-| GET | /api/updates | Fetch exam and notification updates |
-| GET | /api/quizzes | Fetch available quizzes |
-| POST | /api/quizzes/:id/submit | Submit quiz answers |
+| GET | /api/v1/categories | Fetch active categories |
+| POST | /api/v1/categories | Create a category (Admin) |
+| GET | /api/v1/articles | Fetch published articles (paginated) |
+| GET | /api/v1/articles/:slug | Fetch an individual published article |
+| POST | /api/v1/articles/admin | Create a draft article (Admin) |
+| PATCH | /api/v1/articles/admin/:id | Update an article (Admin) |
+| PATCH | /api/v1/articles/admin/:id/publish | Publish an article (Admin) |
+| PATCH | /api/v1/articles/admin/:id/archive | Archive an article (Admin) |
+| DELETE | /api/v1/articles/admin/:id | Delete an article (Admin) |
+| GET | /api/v1/resources | Fetch study resources |
+| POST | /api/v1/enquiries | Submit a contact enquiry |
+| GET | /api/v1/videos | Fetch video information |
+| GET | /api/v1/updates | Fetch exam and notification updates |
+| GET | /api/v1/quizzes | Fetch available quizzes |
+| POST | /api/v1/quizzes/:id/submit | Submit quiz answers |
 
 Administrative endpoints must require appropriate authentication and authorization.
 
@@ -530,7 +534,7 @@ kardashev-sk-academy/
 | Database Region | Mumbai | Preferred |
 | Authentication | Supabase Auth | Selected |
 | File Storage | Supabase Storage | Selected |
-| ORM | Supabase JS initially | Proposed |
+| ORM | Prisma | Selected |
 | UI Components | shadcn/ui | Proposed |
 | Icons | Lucide React | Proposed |
 | Forms | React Hook Form + Zod | Proposed |

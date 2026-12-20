@@ -53,6 +53,30 @@ export const tiptapDocumentSchema = z.object({
     .min(1, "Article content must contain at least one content block."),
 });
 
+export function hasMeaningfulTiptapContent(doc: unknown): boolean {
+  if (!doc || typeof doc !== "object") return false;
+  const node = doc as {
+    type?: unknown;
+    text?: unknown;
+    attrs?: { src?: unknown };
+    content?: unknown[];
+  };
+  if (typeof node.text === "string" && node.text.trim().length > 0) {
+    return true;
+  }
+  if (
+    node.type === "image" &&
+    typeof node.attrs?.src === "string" &&
+    node.attrs.src.trim().length > 0
+  ) {
+    return true;
+  }
+  if (Array.isArray(node.content)) {
+    return node.content.some((child) => hasMeaningfulTiptapContent(child));
+  }
+  return false;
+}
+
 export const listPublicArticlesQuerySchema = paginationQuerySchema.extend({
   category: slugSchema.optional(),
   q: z.string().trim().max(200).optional(),
@@ -61,6 +85,7 @@ export const listPublicArticlesQuerySchema = paginationQuerySchema.extend({
 
 export const listAdminArticlesQuerySchema = paginationQuerySchema.extend({
   status: z.nativeEnum(PublishStatus).optional(),
+  categoryId: z.string().uuid("categoryId must be a valid UUID.").optional(),
   q: z.string().trim().max(200).optional(),
 });
 

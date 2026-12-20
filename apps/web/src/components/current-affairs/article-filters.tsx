@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { CURRENT_AFFAIRS_CATEGORIES } from "@/data/current-affairs-placeholders";
 import { cn } from "@/lib/utils";
+import type { ArticleCategoryDto } from "@/types/articles";
 
 interface ArticleFiltersProps {
-  activeCategory?: string;
+  categories: ArticleCategoryDto[];
+  activeCategorySlug?: string;
   activeQuery?: string;
   activeSort: "latest" | "older";
 }
@@ -25,7 +26,8 @@ function buildFilterUrl(params: {
 }
 
 export function ArticleFilters({
-  activeCategory,
+  categories,
+  activeCategorySlug,
   activeQuery,
   activeSort,
 }: ArticleFiltersProps) {
@@ -39,8 +41,8 @@ export function ArticleFilters({
           role="search"
           aria-label="Search current affairs articles"
         >
-          {activeCategory && (
-            <input type="hidden" name="category" value={activeCategory} />
+          {activeCategorySlug && (
+            <input type="hidden" name="category" value={activeCategorySlug} />
           )}
           {activeSort !== "latest" && (
             <input type="hidden" name="sort" value={activeSort} />
@@ -71,7 +73,7 @@ export function ArticleFilters({
           {activeQuery && (
             <Link
               href={buildFilterUrl({
-                category: activeCategory,
+                category: activeCategorySlug,
                 sort: activeSort,
               })}
               className="inline-flex h-10 items-center gap-1 border border-kardashev-black/20 bg-kardashev-white px-3 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
@@ -89,7 +91,7 @@ export function ArticleFilters({
           </span>
           <Link
             href={buildFilterUrl({
-              category: activeCategory,
+              category: activeCategorySlug,
               q: activeQuery,
               sort: "latest",
             })}
@@ -105,7 +107,7 @@ export function ArticleFilters({
           </Link>
           <Link
             href={buildFilterUrl({
-              category: activeCategory,
+              category: activeCategorySlug,
               q: activeQuery,
               sort: "older",
             })}
@@ -122,42 +124,44 @@ export function ArticleFilters({
         </div>
       </div>
 
-      <nav aria-label="Category filters" className="flex flex-wrap gap-2">
-        <Link
-          href={buildFilterUrl({ q: activeQuery, sort: activeSort })}
-          aria-current={!activeCategory ? "true" : undefined}
-          className={cn(
-            "border px-3 py-1.5 text-xs font-medium transition-colors",
-            !activeCategory
-              ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
-              : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
-          )}
-        >
-          All Categories
-        </Link>
-        {CURRENT_AFFAIRS_CATEGORIES.map((category) => {
-          const isActive = activeCategory === category;
-          return (
-            <Link
-              key={category}
-              href={buildFilterUrl({
-                category,
-                q: activeQuery,
-                sort: activeSort,
-              })}
-              aria-current={isActive ? "true" : undefined}
-              className={cn(
-                "border px-3 py-1.5 text-xs font-medium transition-colors",
-                isActive
-                  ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
-                  : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
-              )}
-            >
-              {category}
-            </Link>
-          );
-        })}
-      </nav>
+      {categories.length > 0 && (
+        <nav aria-label="Category filters" className="flex flex-wrap gap-2">
+          <Link
+            href={buildFilterUrl({ q: activeQuery, sort: activeSort })}
+            aria-current={!activeCategorySlug ? "true" : undefined}
+            className={cn(
+              "border px-3 py-1.5 text-xs font-medium transition-colors",
+              !activeCategorySlug
+                ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
+                : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
+            )}
+          >
+            All Categories
+          </Link>
+          {categories.map((category) => {
+            const isActive = activeCategorySlug === category.slug;
+            return (
+              <Link
+                key={category.id}
+                href={buildFilterUrl({
+                  category: category.slug,
+                  q: activeQuery,
+                  sort: activeSort,
+                })}
+                aria-current={isActive ? "true" : undefined}
+                className={cn(
+                  "border px-3 py-1.5 text-xs font-medium transition-colors",
+                  isActive
+                    ? "border-kardashev-black bg-kardashev-black text-kardashev-white"
+                    : "border-kardashev-black/15 bg-kardashev-white text-[#595959] hover:border-kardashev-black/40 hover:text-kardashev-black"
+                )}
+              >
+                {category.name}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

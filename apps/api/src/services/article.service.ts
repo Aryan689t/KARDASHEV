@@ -2,6 +2,7 @@ import type { Prisma, PublishStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
 import { mapPrismaError } from "../utils/prismaErrors";
+import { hasMeaningfulTiptapContent } from "../validators/article.validators";
 
 export interface ListPublicArticlesOptions {
   page: number;
@@ -15,6 +16,7 @@ export interface ListAdminArticlesOptions {
   page: number;
   limit: number;
   status?: PublishStatus;
+  categoryId?: string;
   q?: string;
 }
 
@@ -191,6 +193,13 @@ export const articleService = {
   async listAdminArticles(options: ListAdminArticlesOptions) {
     const where: Prisma.ArticleWhereInput = {
       ...(options.status ? { status: options.status } : {}),
+      ...(options.categoryId
+        ? {
+            categories: {
+              some: { categoryId: options.categoryId },
+            },
+          }
+        : {}),
       ...(options.q
         ? {
             OR: [
@@ -325,6 +334,49 @@ export const articleService = {
   },
 
   async publishArticle(id: string) {
+    const existing = await prisma.article.findUnique({
+      where: { id },
+      include: articleInclude,
+    });
+    if (!existing) {
+      throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
+    }
+
+    if (existing.title.trim().length < 3) {
+      throw new AppError(
+        400,
+        "PUBLISH_VALIDATION_ERROR",
+        "Article must have a valid title before publishing."
+      );
+    }
+
+    if (existing.categories.length === 0) {
+      throw new AppError(
+        400,
+        "PUBLISH_VALIDATION_ERROR",
+        "Assign at least one category before publishing."
+      );
+    }
+
+    if (!hasMeaningfulTiptapContent(existing.content)) {
+      throw new AppError(
+        400,
+        "PUBLISH_VALIDATION_ERROR",
+        "Article must have meaningful content before publishing."
+      );
+    }
+
+    return prisma.article.update({
+      where: { id },
+      data: {
+        status: "published",
+        publishedAt: existing.publishedAt ?? new Date(),
+      },
+      include: articleInclude,
+    });
+  },
+
+  async unpublishArticle(id: string) {
     const existing = await prisma.article.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
@@ -333,8 +385,7 @@ export const articleService = {
     return prisma.article.update({
       where: { id },
       data: {
-        status: "published",
-        publishedAt: existing.publishedAt ?? new Date(),
+        status: "draft",
       },
       include: articleInclude,
     });

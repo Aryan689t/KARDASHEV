@@ -1,0 +1,254 @@
+import { getApiUrl } from "@/services/api-client";
+import type {
+  ArticleCategoryDto,
+  PaginatedResult,
+  PublishStatus,
+} from "@/types/articles";
+import type {
+  AdminResourceDto,
+  PublishedResourceDetailDto,
+  PublishedResourceSummaryDto,
+  ResourceFileType,
+  UploadedPdfDto,
+} from "@/types/resources";
+
+interface ApiSuccess<T> {
+  success: true;
+  data: T;
+}
+
+interface ApiFailure {
+  success: false;
+  error?: {
+    code?: string;
+    message?: string;
+  };
+}
+
+async function parseApiResponse<T>(response: Response): Promise<T> {
+  const json = (await response.json()) as ApiSuccess<T> | ApiFailure;
+  if (!response.ok || !json.success) {
+    const message =
+      !json.success && json.error?.message
+        ? json.error.message
+        : `Request failed with status ${response.status}`;
+    throw new Error(message);
+  }
+  return json.data;
+}
+
+function authHeaders(accessToken: string): HeadersInit {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${accessToken}`,
+  };
+}
+
+export async function listPublicResourceCategories(): Promise<
+  ArticleCategoryDto[]
+> {
+  const res = await fetch(getApiUrl("/categories?contentType=resource"), {
+    cache: "no-store",
+  });
+  return parseApiResponse<ArticleCategoryDto[]>(res);
+}
+
+export async function listPublishedResources(params: {
+  page?: number;
+  limit?: number;
+  category?: string;
+  fileType?: ResourceFileType;
+  q?: string;
+  sort?: "latest" | "older";
+}): Promise<PaginatedResult<PublishedResourceSummaryDto>> {
+  const sp = new URLSearchParams();
+  if (params.page) sp.set("page", String(params.page));
+  if (params.limit) sp.set("limit", String(params.limit));
+  if (params.category) sp.set("category", params.category);
+  if (params.fileType) sp.set("fileType", params.fileType);
+  if (params.q) sp.set("q", params.q);
+  if (params.sort) sp.set("sort", params.sort);
+
+  const qs = sp.toString();
+  const res = await fetch(getApiUrl(qs ? `/resources?${qs}` : "/resources"), {
+    cache: "no-store",
+  });
+  return parseApiResponse<PaginatedResult<PublishedResourceSummaryDto>>(res);
+}
+
+export async function getPublishedResourceBySlug(
+  slug: string
+): Promise<PublishedResourceDetailDto | null> {
+  const res = await fetch(getApiUrl(`/resources/${encodeURIComponent(slug)}`), {
+    cache: "no-store",
+  });
+  if (res.status === 404) {
+    return null;
+  }
+  return parseApiResponse<PublishedResourceDetailDto>(res);
+}
+
+export async function listAdminResourceCategories(
+  accessToken: string
+): Promise<ArticleCategoryDto[]> {
+  const res = await fetch(
+    getApiUrl("/categories/admin?contentType=resource"),
+    {
+      headers: authHeaders(accessToken),
+      cache: "no-store",
+    }
+  );
+  return parseApiResponse<ArticleCategoryDto[]>(res);
+}
+
+export async function createAdminResourceCategory(
+  accessToken: string,
+  input: { name: string; slug: string }
+): Promise<ArticleCategoryDto> {
+  const res = await fetch(getApiUrl("/categories"), {
+    method: "POST",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({
+      name: input.name,
+      slug: input.slug,
+      contentType: "resource",
+    }),
+  });
+  return parseApiResponse<ArticleCategoryDto>(res);
+}
+
+export async function listAdminResources(
+  accessToken: string,
+  params: {
+    page?: number;
+    limit?: number;
+    status?: PublishStatus;
+    categoryId?: string;
+    fileType?: ResourceFileType;
+    q?: string;
+  }
+): Promise<PaginatedResult<AdminResourceDto>> {
+  const sp = new URLSearchParams();
+  if (params.page) sp.set("page", String(params.page));
+  if (params.limit) sp.set("limit", String(params.limit));
+  if (params.status) sp.set("status", params.status);
+  if (params.categoryId) sp.set("categoryId", params.categoryId);
+  if (params.fileType) sp.set("fileType", params.fileType);
+  if (params.q) sp.set("q", params.q);
+
+  const qs = sp.toString();
+  const res = await fetch(
+    getApiUrl(qs ? `/resources/admin?${qs}` : "/resources/admin"),
+    {
+      headers: authHeaders(accessToken),
+      cache: "no-store",
+    }
+  );
+  return parseApiResponse<PaginatedResult<AdminResourceDto>>(res);
+}
+
+export async function getAdminResourceById(
+  accessToken: string,
+  id: string
+): Promise<AdminResourceDto> {
+  const res = await fetch(
+    getApiUrl(`/resources/admin/${encodeURIComponent(id)}`),
+    {
+      headers: authHeaders(accessToken),
+      cache: "no-store",
+    }
+  );
+  return parseApiResponse<AdminResourceDto>(res);
+}
+
+export interface UpsertResourcePayload {
+  title: string;
+  slug: string;
+  description: string | null;
+  filePath: string;
+  fileName?: string;
+  fileType: ResourceFileType;
+  fileSize?: number;
+  categoryIds: string[];
+}
+
+export async function uploadAdminResourcePdf(
+  accessToken: string,
+  file: File
+): Promise<UploadedPdfDto> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(getApiUrl("/resources/upload"), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: formData,
+  });
+  return parseApiResponse<UploadedPdfDto>(res);
+}
+
+export async function createAdminResource(
+  accessToken: string,
+  payload: UpsertResourcePayload
+): Promise<AdminResourceDto> {
+  const res = await fetch(getApiUrl("/resources"), {
+    method: "POST",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify(payload),
+  });
+  return parseApiResponse<AdminResourceDto>(res);
+}
+
+export async function updateAdminResource(
+  accessToken: string,
+  id: string,
+  payload: Partial<UpsertResourcePayload>
+): Promise<AdminResourceDto> {
+  const res = await fetch(getApiUrl(`/resources/${encodeURIComponent(id)}`), {
+    method: "PATCH",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify(payload),
+  });
+  return parseApiResponse<AdminResourceDto>(res);
+}
+
+export async function publishAdminResource(
+  accessToken: string,
+  id: string
+): Promise<AdminResourceDto> {
+  const res = await fetch(
+    getApiUrl(`/resources/${encodeURIComponent(id)}/publish`),
+    {
+      method: "PATCH",
+      headers: authHeaders(accessToken),
+    }
+  );
+  return parseApiResponse<AdminResourceDto>(res);
+}
+
+export async function unpublishAdminResource(
+  accessToken: string,
+  id: string
+): Promise<AdminResourceDto> {
+  const res = await fetch(
+    getApiUrl(`/resources/${encodeURIComponent(id)}/unpublish`),
+    {
+      method: "PATCH",
+      headers: authHeaders(accessToken),
+    }
+  );
+  return parseApiResponse<AdminResourceDto>(res);
+}
+
+export async function deleteAdminResource(
+  accessToken: string,
+  id: string
+): Promise<void> {
+  const res = await fetch(getApiUrl(`/resources/${encodeURIComponent(id)}`), {
+    method: "DELETE",
+    headers: authHeaders(accessToken),
+  });
+  await parseApiResponse<{ deleted: boolean }>(res);
+}

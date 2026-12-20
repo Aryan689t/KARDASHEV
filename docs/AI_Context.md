@@ -83,7 +83,7 @@ These are planned choices, not all mandatory installations:
 - Tiptap — rich-text article editor.
 - Playwright — end-to-end testing.
 
-The database access strategy and ORM remain open decisions. Do not introduce Prisma or another ORM without first confirming the decision.
+The confirmed ORM is **Prisma** connected to Supabase PostgreSQL.
 
 ---
 
@@ -196,9 +196,13 @@ The planned entities include:
 | articles | Current-affairs articles |
 | article_categories | Article-category relationships |
 | resources | Study material metadata |
+| resource_categories | Resource-category relationships |
 | videos | YouTube video metadata |
+| video_categories | Video-category relationships |
 | updates | UPSC and PCS announcements |
+| update_categories | Update-category relationships |
 | quizzes | Quiz information |
+| quiz_categories | Quiz-category relationships |
 | questions | Quiz questions |
 | question_options | Answer options |
 | enquiries | Contact form submissions |
@@ -315,13 +319,38 @@ Planned API prefix:
 Example endpoints:
 
 ```text
+GET     /api/v1/health
+GET     /api/v1/auth/me
+
+GET     /api/v1/categories
+GET     /api/v1/categories/admin
+POST    /api/v1/categories
+PATCH   /api/v1/categories/:id
+PATCH   /api/v1/categories/:id/status
+DELETE  /api/v1/categories/:id
+
 GET     /api/v1/articles
 GET     /api/v1/articles/:slug
+GET     /api/v1/articles/admin
+GET     /api/v1/articles/admin/:id
 POST    /api/v1/articles
 PATCH   /api/v1/articles/:id
+PATCH   /api/v1/articles/:id/publish
+PATCH   /api/v1/articles/:id/unpublish
+PATCH   /api/v1/articles/:id/archive
 DELETE  /api/v1/articles/:id
 
 GET     /api/v1/resources
+GET     /api/v1/resources/:slug
+GET     /api/v1/resources/admin
+GET     /api/v1/resources/admin/:id
+POST    /api/v1/resources/upload
+POST    /api/v1/resources
+PATCH   /api/v1/resources/:id
+PATCH   /api/v1/resources/:id/publish
+PATCH   /api/v1/resources/:id/unpublish
+DELETE  /api/v1/resources/:id
+
 GET     /api/v1/videos
 GET     /api/v1/updates
 GET     /api/v1/quizzes
@@ -555,11 +584,11 @@ At the time of writing:
 - [x] Development roadmap documented.
 - [x] AI development context documented.
 - [x] GitHub repository created.
-- [ ] Repository structure initialized.
-- [ ] Frontend initialized.
-- [ ] Backend initialized.
-- [ ] Database configured.
-- [ ] Development started.
+- [x] Repository structure initialized.
+- [x] Frontend initialized.
+- [x] Backend initialized.
+- [x] Database configured.
+- [x] Development started.
 
 ---
 

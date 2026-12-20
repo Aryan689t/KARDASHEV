@@ -1,4 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Admin Dashboard",
+    template: "%s | Kardashev Admin",
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default function AdminLayout({
   children,
@@ -8,18 +20,38 @@ export default function AdminLayout({
   return (
     <div className="min-h-screen bg-kardashev-white text-kardashev-black">
       <header className="border-b border-kardashev-black/10 px-6 py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-base font-semibold tracking-tight">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <Link
+              href="/admin"
+              className="font-display text-base font-semibold tracking-tight"
+            >
               KARDASHEV ADMIN
-            </span>
-            <span className="border border-kardashev-black/15 px-2 py-0.5 text-xs text-kardashev-grey">
-              Phase 1 Shell
-            </span>
+            </Link>
+            <nav aria-label="Admin" className="flex items-center gap-5 text-sm">
+              <Link
+                href="/admin"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Overview
+              </Link>
+              <Link
+                href="/admin/current-affairs"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Current Affairs
+              </Link>
+              <Link
+                href="/admin/study-resources"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Study Resources
+              </Link>
+            </nav>
           </div>
           <Link
             href="/"
-            className="text-sm text-kardashev-grey transition-colors hover:text-kardashev-black"
+            className="text-sm text-[#595959] transition-colors hover:text-kardashev-black"
           >
             View Public Site
           </Link>

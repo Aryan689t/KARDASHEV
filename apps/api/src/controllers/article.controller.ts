@@ -45,6 +45,7 @@ export function createArticleController(
           page: number;
           limit: number;
           status?: PublishStatus;
+          categoryId?: string;
           q?: string;
         };
         const result = await service.listAdminArticles(query);
@@ -94,6 +95,15 @@ export function createArticleController(
     async publish(req: Request, res: Response, next: NextFunction) {
       try {
         const article = await service.publishArticle(String(req.params.id));
+        res.status(200).json({ success: true, data: article });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async unpublish(req: Request, res: Response, next: NextFunction) {
+      try {
+        const article = await service.unpublishArticle(String(req.params.id));
         res.status(200).json({ success: true, data: article });
       } catch (error) {
         next(error);

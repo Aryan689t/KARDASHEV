@@ -343,8 +343,23 @@ function createInMemoryTestApp() {
       if (!target) {
         throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
       }
+      if (target.categoryIds.length === 0) {
+        throw new AppError(
+          400,
+          "PUBLISH_VALIDATION_ERROR",
+          "Assign at least one category before publishing."
+        );
+      }
       target.status = "published";
       target.publishedAt = target.publishedAt ?? new Date();
+      return formatArticle(target) as never;
+    },
+    async unpublishArticle(id: string) {
+      const target = articles.find((a) => a.id === id);
+      if (!target) {
+        throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
+      }
+      target.status = "draft";
       return formatArticle(target) as never;
     },
     async archiveArticle(id: string) {
@@ -563,9 +578,16 @@ describe("Categories and Current Affairs Articles API", () => {
     assert.equal(detailRes.body.data.slug, "critical-minerals-policy");
   });
 
-  it("archives article and hides it from public endpoints again", async () => {
+  it("archives and unpublishes article, hiding it from public endpoints while preserving content", async () => {
+    const unpubRes = await request(app)
+      .patch(`/api/v1/articles/${createdArticleId}/unpublish`)
+      .set("Authorization", "Bearer educator-token");
+    assert.equal(unpubRes.status, 200);
+    assert.equal(unpubRes.body.data.status, "draft");
+    assert.equal(unpubRes.body.data.title, "Critical Minerals Policy");
+
     const archRes = await request(app)
-      .patch(`/api/v1/articles/admin/${createdArticleId}/archive`)
+      .patch(`/api/v1/articles/${createdArticleId}/archive`)
       .set("Authorization", "Bearer educator-token");
     assert.equal(archRes.status, 200);
     assert.equal(archRes.body.data.status, "archived");
