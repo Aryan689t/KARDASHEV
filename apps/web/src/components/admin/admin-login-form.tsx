@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { performAdminSignIn } from "@/lib/auth/login-handler";
 import {
   createSupabaseBrowserClient,
   isSupabaseBrowserConfigured,
@@ -21,36 +22,23 @@ export function AdminLoginForm() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-
-    if (!configured) {
-      setError(
-        "Supabase Auth environment variables are not configured in apps/web."
-      );
-      return;
-    }
-
-    if (!email.trim() || !password) {
-      setError("Please enter both email and password.");
-      return;
-    }
-
     setLoading(true);
+
     try {
-      const supabase = createSupabaseBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+      const result = await performAdminSignIn({
+        email,
         password,
+        isConfigured: isSupabaseBrowserConfigured,
+        createClient: createSupabaseBrowserClient,
+        onSuccessRedirect: (path) => {
+          router.push(path);
+          router.refresh();
+        },
       });
 
-      if (signInError) {
-        setError("Invalid email or password.");
-        return;
+      if (!result.ok) {
+        setError(result.error);
       }
-
-      router.push("/admin");
-      router.refresh();
-    } catch {
-      setError("Unable to sign in right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -63,10 +51,11 @@ export function AdminLoginForm() {
           role="note"
           className="border border-kardashev-black/20 bg-kardashev-offwhite p-3.5 text-xs text-[#595959]"
         >
-          Configure <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+          Configure valid <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
           <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> (or{" "}
-          <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>) in{" "}
-          <code>apps/web/.env.local</code> to enable administrator sign-in.
+          <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>) in your
+          deployment environment or <code>apps/web/.env.local</code> to enable
+          administrator sign-in.
         </div>
       )}
 
