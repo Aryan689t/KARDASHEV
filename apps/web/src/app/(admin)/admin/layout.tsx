@@ -77,6 +77,12 @@ export default function AdminLayout({
               >
                 Backups
               </Link>
+              <Link
+                href="/admin/enquiries"
+                className="text-[#595959] transition-colors hover:text-kardashev-black"
+              >
+                Enquiries
+              </Link>
             </nav>
           </div>
           <Link

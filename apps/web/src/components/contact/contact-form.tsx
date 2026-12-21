@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Info, RotateCcw } from "lucide-react";
+import { AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { submitPublicEnquiry } from "@/services/enquiries.service";
 
 interface FormValues {
   name: string;
   email: string;
   subject: string;
   message: string;
+  website: string;
 }
 
 type FormErrors = Partial<Record<keyof FormValues, string>>;
@@ -19,6 +21,7 @@ const INITIAL_VALUES: FormValues = {
   email: "",
   subject: "",
   message: "",
+  website: "",
 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,7 +53,9 @@ function validateForm(values: FormValues): FormErrors {
 export function ContactForm() {
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [demoSubmitted, setDemoSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   function handleChange(field: keyof FormValues, value: string) {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -61,28 +66,54 @@ export function ContactForm() {
         return next;
       });
     }
-    if (demoSubmitted) {
-      setDemoSubmitted(false);
+    if (submitted) {
+      setSubmitted(false);
+    }
+    if (submitError) {
+      setSubmitError(null);
     }
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitError(null);
+
     const nextErrors = validateForm(values);
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      setDemoSubmitted(false);
+      setSubmitted(false);
       return;
     }
 
     setErrors({});
-    setDemoSubmitted(true);
+    setSubmitting(true);
+    try {
+      await submitPublicEnquiry({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        subject: values.subject.trim(),
+        message: values.message.trim(),
+        ...(values.website ? { website: values.website } : {}),
+      });
+      setValues(INITIAL_VALUES);
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit your enquiry right now. Please try again."
+      );
+      setSubmitted(false);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleReset() {
     setValues(INITIAL_VALUES);
     setErrors({});
-    setDemoSubmitted(false);
+    setSubmitError(null);
+    setSubmitted(false);
   }
 
   return (
@@ -91,25 +122,35 @@ export function ContactForm() {
         Send an Enquiry
       </h2>
       <p className="mt-2 text-sm text-[#595959]">
-        Fill in the form below to test enquiry validation. Backend delivery
-        will be connected in Phase 4.
+        Have a question for Kardashev SK Academy? Submit your enquiry below and
+        our team will review it.
       </p>
 
-      {demoSubmitted && (
+      {submitError && (
+        <div
+          role="alert"
+          className="mt-6 flex items-start gap-2.5 border border-red-700 bg-red-50 p-4 text-sm text-red-800"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      {submitted && (
         <div
           role="status"
           className="mt-6 border border-kardashev-black bg-kardashev-offwhite p-4 text-sm text-kardashev-black"
         >
           <div className="flex items-start gap-2.5">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
             <div>
-              <p className="font-medium">
-                Frontend Demonstration Only — Message Not Sent
-              </p>
+              <p className="font-medium">Enquiry Received</p>
               <p className="mt-1 text-xs leading-relaxed text-[#595959]">
-                Your inputs passed client-side validation, but no enquiry was
-                transmitted or stored because the backend API is not connected
-                yet.
+                Thank you for reaching out. Your enquiry has been recorded for
+                review by the academy team.
               </p>
             </div>
           </div>
@@ -267,11 +308,30 @@ export function ContactForm() {
           )}
         </div>
 
+        <div className="sr-only" aria-hidden="true">
+          <label htmlFor="contact-website">Website</label>
+          <input
+            id="contact-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={values.website}
+            onChange={(e) => handleChange("website", e.target.value)}
+          />
+        </div>
+
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button type="submit" size="lg">
-            Validate Enquiry
+          <Button type="submit" size="lg" disabled={submitting}>
+            {submitting ? "Sending..." : "Send Enquiry"}
           </Button>
-          <Button type="button" variant="outline" size="lg" onClick={handleReset}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={submitting}
+            onClick={handleReset}
+          >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>Reset</span>
           </Button>

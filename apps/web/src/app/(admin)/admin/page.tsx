@@ -44,12 +44,16 @@ export default async function AdminDashboardPage() {
           Backend Verification Unavailable
         </h1>
         <p className="mt-2 text-sm text-[#595959]">
-          Signed in as{" "}
-          <strong className="text-kardashev-black">
-            {session.email ?? "unknown user"}
-          </strong>
-          , but the Express API could not be reached to verify your
-          administrator profile and role.
+          {session.reason ?? (
+            <>
+              Signed in as{" "}
+              <strong className="text-kardashev-black">
+                {session.email ?? "unknown user"}
+              </strong>
+              , but the Express API could not be reached to verify your
+              administrator profile and role.
+            </>
+          )}
         </p>
         <div className="mt-6">
           <AdminLogoutButton />

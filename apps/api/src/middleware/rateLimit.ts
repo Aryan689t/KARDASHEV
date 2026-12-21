@@ -44,6 +44,7 @@ export interface RateLimiters {
   pdfUploadLimiter: RateLimitRequestHandler;
   adminWriteLimiter: RateLimitRequestHandler;
   youtubeSyncLimiter: RateLimitRequestHandler;
+  enquirySubmitLimiter: RateLimitRequestHandler;
 }
 
 export function createRateLimiters(overrides?: {
@@ -53,6 +54,7 @@ export function createRateLimiters(overrides?: {
   pdfUploadMax?: number;
   adminWriteMax?: number;
   youtubeSyncMax?: number;
+  enquirySubmitMax?: number;
 }): RateLimiters {
   const publicApiLimiter = rateLimit({
     windowMs: 60_000, // 1 minute
@@ -122,6 +124,17 @@ export function createRateLimiters(overrides?: {
     ),
   });
 
+  const enquirySubmitLimiter = rateLimit({
+    windowMs: 15 * 60_000, // 15 minutes
+    limit: overrides?.enquirySubmitMax ?? 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: resolveIpKey,
+    handler: buildRateLimitHandler(
+      "Too many enquiry submissions. Please wait 15 minutes before trying again."
+    ),
+  });
+
   return {
     publicApiLimiter,
     quizAttemptLimiter,
@@ -129,6 +142,7 @@ export function createRateLimiters(overrides?: {
     pdfUploadLimiter,
     adminWriteLimiter,
     youtubeSyncLimiter,
+    enquirySubmitLimiter,
   };
 }
 
@@ -141,4 +155,5 @@ export const {
   pdfUploadLimiter,
   adminWriteLimiter,
   youtubeSyncLimiter,
+  enquirySubmitLimiter,
 } = defaultLimiters;

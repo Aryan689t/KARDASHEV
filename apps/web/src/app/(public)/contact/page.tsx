@@ -78,8 +78,7 @@ export default function ContactPage() {
               <p className="mt-3 text-sm leading-relaxed text-[#595959]">
                 Official academy email address, WhatsApp contact, and any
                 additional social profiles will be published here once confirmed
-                by the academy. Backend enquiry delivery will be enabled in
-                Phase 4.
+                by the academy.
               </p>
             </div>
           </aside>
