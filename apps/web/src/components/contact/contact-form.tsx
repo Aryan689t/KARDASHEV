@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -56,6 +56,17 @@ export function ContactForm() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const successRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (submitted && successRef.current) {
+      successRef.current.focus();
+      successRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [submitted]);
 
   function handleChange(field: keyof FormValues, value: string) {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -76,6 +87,9 @@ export function ContactForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     setSubmitError(null);
 
     const nextErrors = validateForm(values);
@@ -138,19 +152,21 @@ export function ContactForm() {
 
       {submitted && (
         <div
+          ref={successRef}
           role="status"
-          className="mt-6 border border-kardashev-black bg-kardashev-offwhite p-4 text-sm text-kardashev-black"
+          aria-live="polite"
+          tabIndex={-1}
+          className="mt-6 border border-emerald-700 bg-emerald-50 p-4 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
         >
           <div className="flex items-start gap-2.5">
             <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0"
+              className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700"
               aria-hidden="true"
             />
             <div>
-              <p className="font-medium">Enquiry Received</p>
-              <p className="mt-1 text-xs leading-relaxed text-[#595959]">
-                Thank you for reaching out. Your enquiry has been recorded for
-                review by the academy team.
+              <p className="font-semibold text-emerald-950">
+                Your message has been sent successfully. We&apos;ll get back to
+                you soon.
               </p>
             </div>
           </div>
