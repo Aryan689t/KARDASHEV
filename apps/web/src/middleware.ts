@@ -1,5 +1,15 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  parseSupabaseMiddlewareEnv,
+  resolveAdminMiddlewareRedirect,
+} from "@/lib/supabase/middleware-helpers";
+
+function redirectTo(request: NextRequest, pathname: string): NextResponse {
+  const targetUrl = request.nextUrl.clone();
+  targetUrl.pathname = pathname;
+  return NextResponse.redirect(targetUrl);
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -8,67 +18,72 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey =
+  const envConfig = parseSupabaseMiddlewareEnv(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const isLoginRoute = pathname === "/admin/login";
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  );
 
-  if (!url || !anonKey) {
-    if (isLoginRoute) {
-      return NextResponse.next();
-    }
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/admin/login";
-    return NextResponse.redirect(loginUrl);
+  if (!envConfig) {
+    const fallbackRedirect = resolveAdminMiddlewareRedirect(pathname, false);
+    return fallbackRedirect
+      ? redirectTo(request, fallbackRedirect)
+      : NextResponse.next();
   }
 
   let response = NextResponse.next({
     request,
   });
 
-  const supabase = createServerClient(url, anonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
+  try {
+    const supabase = createServerClient(envConfig.url, envConfig.anonKey, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(
+          cookiesToSet: {
+            name: string;
+            value: string;
+            options: CookieOptions;
+          }[]
+        ) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          );
+          response = NextResponse.next({
+            request,
+          });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
+        },
       },
-      setAll(
-        cookiesToSet: {
-          name: string;
-          value: string;
-          options: CookieOptions;
-        }[]
-      ) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        response = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
+    });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user && !isLoginRoute) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/admin/login";
-    return NextResponse.redirect(loginUrl);
+    const redirectPath = resolveAdminMiddlewareRedirect(
+      pathname,
+      Boolean(user)
+    );
+    if (redirectPath) {
+      return redirectTo(request, redirectPath);
+    }
+
+    return response;
+  } catch (error) {
+    console.error(
+      "[admin-middleware] Session verification failed:",
+      error instanceof Error ? error.name : "UnknownError"
+    );
+    const failClosedRedirect = resolveAdminMiddlewareRedirect(pathname, false);
+    return failClosedRedirect
+      ? redirectTo(request, failClosedRedirect)
+      : NextResponse.next();
   }
-
-  if (user && isLoginRoute) {
-    const adminUrl = request.nextUrl.clone();
-    adminUrl.pathname = "/admin";
-    return NextResponse.redirect(adminUrl);
-  }
-
-  return response;
 }
 
 export const config = {

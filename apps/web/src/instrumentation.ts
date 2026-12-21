@@ -1,4 +1,4 @@
-import * as Sentry from "@sentry/nextjs";
+import type { Instrumentation } from "next";
 
 const hasDsn = Boolean(
   process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN
@@ -18,9 +18,14 @@ export async function register() {
   }
 }
 
-export const onRequestError: typeof Sentry.captureRequestError = (...args) => {
+export const onRequestError: Instrumentation.onRequestError = async (
+  err,
+  request,
+  context
+) => {
   if (!hasDsn) {
     return;
   }
-  return Sentry.captureRequestError(...args);
+  const Sentry = await import("@sentry/nextjs");
+  return Sentry.captureRequestError(err, request, context);
 };
