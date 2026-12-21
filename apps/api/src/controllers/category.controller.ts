@@ -14,9 +14,11 @@ export function createCategoryController(
     async listPublic(req: Request, res: Response, next: NextFunction) {
       try {
         const contentType = req.query.contentType as ContentType | undefined;
+        const limit = req.query.limit as number | undefined;
         const categories = await service.listCategories({
           contentType,
           includeInactive: false,
+          ...(limit !== undefined ? { limit } : {}),
         });
         res.status(200).json({ success: true, data: categories });
       } catch (error) {
@@ -27,9 +29,11 @@ export function createCategoryController(
     async listAdmin(req: Request, res: Response, next: NextFunction) {
       try {
         const contentType = req.query.contentType as ContentType | undefined;
+        const limit = req.query.limit as number | undefined;
         const categories = await service.listCategories({
           contentType,
           includeInactive: true,
+          ...(limit !== undefined ? { limit } : {}),
         });
         res.status(200).json({ success: true, data: categories });
       } catch (error) {

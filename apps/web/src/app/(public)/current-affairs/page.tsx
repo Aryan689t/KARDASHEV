@@ -10,7 +10,7 @@ import {
 import type { ArticleCategoryDto } from "@/types/articles";
 import type { ArticlePreview } from "@/types/content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Current Affairs",

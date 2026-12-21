@@ -1,4 +1,15 @@
+import type { RevalidationTarget } from "@/lib/cache";
+import { triggerPublicRevalidation } from "@/lib/revalidate-client";
 import { getApiUrl } from "@/services/api-client";
+
+const BASE_PATH_TO_TAG: Record<CmsResourceBase, RevalidationTarget> = {
+  "/articles": "articles",
+  "/resources": "resources",
+  "/videos": "videos",
+  "/updates": "updates",
+  "/questions": "questions",
+  "/quizzes": "quizzes",
+};
 
 export type DeletedViewMode = "active" | "archived" | "all";
 
@@ -41,7 +52,9 @@ export async function restoreCmsItem<T>(
       },
     }
   );
-  return parseJson<T>(res);
+  const data = await parseJson<T>(res);
+  void triggerPublicRevalidation([BASE_PATH_TO_TAG[basePath]]);
+  return data;
 }
 
 export async function permanentDeleteCmsItem(
@@ -60,4 +73,5 @@ export async function permanentDeleteCmsItem(
     }
   );
   await parseJson<{ permanentlyDeleted: boolean }>(res);
+  void triggerPublicRevalidation([BASE_PATH_TO_TAG[basePath]]);
 }

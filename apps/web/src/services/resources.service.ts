@@ -1,3 +1,9 @@
+import {
+  CATEGORIES_REVALIDATE_SECONDS,
+  buildPublicFetchOptions,
+  type PublicCacheOptions,
+} from "@/lib/cache";
+import { triggerPublicRevalidation } from "@/lib/revalidate-client";
 import { getApiUrl } from "@/services/api-client";
 import type {
   ArticleCategoryDto,
@@ -48,20 +54,24 @@ function authHeaders(accessToken: string): HeadersInit {
 export async function listPublicResourceCategories(): Promise<
   ArticleCategoryDto[]
 > {
-  const res = await fetch(getApiUrl("/categories?contentType=resource"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl("/categories?contentType=resource"),
+    buildPublicFetchOptions("categories", undefined, CATEGORIES_REVALIDATE_SECONDS)
+  );
   return parseApiResponse<ArticleCategoryDto[]>(res);
 }
 
-export async function listPublishedResources(params: {
-  page?: number;
-  limit?: number;
-  category?: string;
-  fileType?: ResourceFileType;
-  q?: string;
-  sort?: "latest" | "older";
-}): Promise<PaginatedResult<PublishedResourceSummaryDto>> {
+export async function listPublishedResources(
+  params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    fileType?: ResourceFileType;
+    q?: string;
+    sort?: "latest" | "older";
+  },
+  cacheOptions?: PublicCacheOptions
+): Promise<PaginatedResult<PublishedResourceSummaryDto>> {
   const sp = new URLSearchParams();
   if (params.page) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
@@ -71,18 +81,21 @@ export async function listPublishedResources(params: {
   if (params.sort) sp.set("sort", params.sort);
 
   const qs = sp.toString();
-  const res = await fetch(getApiUrl(qs ? `/resources?${qs}` : "/resources"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(qs ? `/resources?${qs}` : "/resources"),
+    buildPublicFetchOptions("resources", cacheOptions)
+  );
   return parseApiResponse<PaginatedResult<PublishedResourceSummaryDto>>(res);
 }
 
 export async function getPublishedResourceBySlug(
-  slug: string
+  slug: string,
+  cacheOptions?: PublicCacheOptions
 ): Promise<PublishedResourceDetailDto | null> {
-  const res = await fetch(getApiUrl(`/resources/${encodeURIComponent(slug)}`), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(`/resources/${encodeURIComponent(slug)}`),
+    buildPublicFetchOptions("resources", cacheOptions)
+  );
   if (res.status === 404) {
     return null;
   }
@@ -115,7 +128,9 @@ export async function createAdminResourceCategory(
       contentType: "resource",
     }),
   });
-  return parseApiResponse<ArticleCategoryDto>(res);
+  const data = await parseApiResponse<ArticleCategoryDto>(res);
+  void triggerPublicRevalidation(["categories"]);
+  return data;
 }
 
 export async function listAdminResources(
@@ -215,7 +230,9 @@ export async function updateAdminResource(
     headers: authHeaders(accessToken),
     body: JSON.stringify(payload),
   });
-  return parseApiResponse<AdminResourceDto>(res);
+  const data = await parseApiResponse<AdminResourceDto>(res);
+  void triggerPublicRevalidation(["resources"]);
+  return data;
 }
 
 export async function publishAdminResource(
@@ -229,7 +246,9 @@ export async function publishAdminResource(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminResourceDto>(res);
+  const data = await parseApiResponse<AdminResourceDto>(res);
+  void triggerPublicRevalidation(["resources"]);
+  return data;
 }
 
 export async function unpublishAdminResource(
@@ -243,7 +262,9 @@ export async function unpublishAdminResource(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminResourceDto>(res);
+  const data = await parseApiResponse<AdminResourceDto>(res);
+  void triggerPublicRevalidation(["resources"]);
+  return data;
 }
 
 export async function deleteAdminResource(
@@ -255,6 +276,7 @@ export async function deleteAdminResource(
     headers: authHeaders(accessToken),
   });
   await parseApiResponse<{ deleted: boolean }>(res);
+  void triggerPublicRevalidation(["resources"]);
 }
 
 export async function restoreAdminResource(
@@ -268,7 +290,9 @@ export async function restoreAdminResource(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminResourceDto>(res);
+  const data = await parseApiResponse<AdminResourceDto>(res);
+  void triggerPublicRevalidation(["resources"]);
+  return data;
 }
 
 export async function permanentDeleteAdminResource(
@@ -283,6 +307,7 @@ export async function permanentDeleteAdminResource(
     }
   );
   await parseApiResponse<{ permanentlyDeleted: boolean }>(res);
+  void triggerPublicRevalidation(["resources"]);
 }
 
 export async function listAdminResourceVersions(
@@ -314,5 +339,7 @@ export async function restoreAdminResourceVersion(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminResourceDto>(res);
+  const data = await parseApiResponse<AdminResourceDto>(res);
+  void triggerPublicRevalidation(["resources"]);
+  return data;
 }

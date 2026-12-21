@@ -11,7 +11,7 @@ import {
 import type { ArticleCategoryDto } from "@/types/articles";
 import type { PublicQuestionDto, QuestionDifficulty } from "@/types/questions";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Practice Questions",

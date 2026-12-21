@@ -4,8 +4,19 @@ import { slugSchema } from "./common.validators";
 
 export const contentTypeSchema = z.nativeEnum(ContentType);
 
+export const MAX_CATEGORY_LIST_LIMIT = 100;
+
 export const listCategoriesQuerySchema = z.object({
   contentType: contentTypeSchema.optional(),
+  limit: z.coerce
+    .number()
+    .int("Limit must be an integer")
+    .min(1, "Limit must be at least 1")
+    .max(
+      MAX_CATEGORY_LIST_LIMIT,
+      `Limit must be at most ${MAX_CATEGORY_LIST_LIMIT}`
+    )
+    .optional(),
 });
 
 export const createCategoryBodySchema = z.object({

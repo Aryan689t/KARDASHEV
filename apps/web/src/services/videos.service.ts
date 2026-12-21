@@ -1,3 +1,9 @@
+import {
+  CATEGORIES_REVALIDATE_SECONDS,
+  buildPublicFetchOptions,
+  type PublicCacheOptions,
+} from "@/lib/cache";
+import { triggerPublicRevalidation } from "@/lib/revalidate-client";
 import { getApiUrl } from "@/services/api-client";
 import type {
   ArticleCategoryDto,
@@ -46,19 +52,23 @@ function authHeaders(accessToken: string): HeadersInit {
 export async function listPublicVideoCategories(): Promise<
   ArticleCategoryDto[]
 > {
-  const res = await fetch(getApiUrl("/categories?contentType=video"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl("/categories?contentType=video"),
+    buildPublicFetchOptions("categories", undefined, CATEGORIES_REVALIDATE_SECONDS)
+  );
   return parseApiResponse<ArticleCategoryDto[]>(res);
 }
 
-export async function listPublishedVideos(params: {
-  page?: number;
-  limit?: number;
-  category?: string;
-  q?: string;
-  sort?: "latest" | "older";
-}): Promise<PaginatedResult<PublishedVideoSummaryDto>> {
+export async function listPublishedVideos(
+  params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    q?: string;
+    sort?: "latest" | "older";
+  },
+  cacheOptions?: PublicCacheOptions
+): Promise<PaginatedResult<PublishedVideoSummaryDto>> {
   const sp = new URLSearchParams();
   if (params.page) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
@@ -67,18 +77,21 @@ export async function listPublishedVideos(params: {
   if (params.sort) sp.set("sort", params.sort);
 
   const qs = sp.toString();
-  const res = await fetch(getApiUrl(qs ? `/videos?${qs}` : "/videos"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(qs ? `/videos?${qs}` : "/videos"),
+    buildPublicFetchOptions("videos", cacheOptions)
+  );
   return parseApiResponse<PaginatedResult<PublishedVideoSummaryDto>>(res);
 }
 
 export async function getPublishedVideoBySlug(
-  slug: string
+  slug: string,
+  cacheOptions?: PublicCacheOptions
 ): Promise<PublishedVideoDetailDto | null> {
-  const res = await fetch(getApiUrl(`/videos/${encodeURIComponent(slug)}`), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(`/videos/${encodeURIComponent(slug)}`),
+    buildPublicFetchOptions("videos", cacheOptions)
+  );
   if (res.status === 404) {
     return null;
   }
@@ -108,7 +121,9 @@ export async function createAdminVideoCategory(
       contentType: "video",
     }),
   });
-  return parseApiResponse<ArticleCategoryDto>(res);
+  const data = await parseApiResponse<ArticleCategoryDto>(res);
+  void triggerPublicRevalidation(["categories"]);
+  return data;
 }
 
 export async function listAdminVideos(
@@ -186,7 +201,9 @@ export async function updateAdminVideo(
     headers: authHeaders(accessToken),
     body: JSON.stringify(payload),
   });
-  return parseApiResponse<AdminVideoDto>(res);
+  const data = await parseApiResponse<AdminVideoDto>(res);
+  void triggerPublicRevalidation(["videos"]);
+  return data;
 }
 
 export async function publishAdminVideo(
@@ -200,7 +217,9 @@ export async function publishAdminVideo(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminVideoDto>(res);
+  const data = await parseApiResponse<AdminVideoDto>(res);
+  void triggerPublicRevalidation(["videos"]);
+  return data;
 }
 
 export async function unpublishAdminVideo(
@@ -214,7 +233,9 @@ export async function unpublishAdminVideo(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminVideoDto>(res);
+  const data = await parseApiResponse<AdminVideoDto>(res);
+  void triggerPublicRevalidation(["videos"]);
+  return data;
 }
 
 export async function deleteAdminVideo(
@@ -226,6 +247,7 @@ export async function deleteAdminVideo(
     headers: authHeaders(accessToken),
   });
   await parseApiResponse<{ deleted: boolean }>(res);
+  void triggerPublicRevalidation(["videos"]);
 }
 
 export async function syncAdminYouTubeVideos(

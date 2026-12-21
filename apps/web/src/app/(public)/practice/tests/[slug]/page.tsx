@@ -6,7 +6,7 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { MockTestRunner } from "@/components/practice/mock-test-runner";
 import { getPublishedQuizBySlug } from "@/services/quizzes.service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface MockTestDetailPageProps {
   params: Promise<{ slug: string }>;

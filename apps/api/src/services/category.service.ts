@@ -2,10 +2,12 @@ import type { ContentType } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../middleware/errorHandler";
 import { mapPrismaError } from "../utils/prismaErrors";
+import { MAX_CATEGORY_LIST_LIMIT } from "../validators/category.validators";
 
 export interface ListCategoriesOptions {
   contentType?: ContentType;
   includeInactive?: boolean;
+  limit?: number;
 }
 
 export interface CreateCategoryInput {
@@ -24,12 +26,17 @@ export interface UpdateCategoryInput {
 
 export const categoryService = {
   async listCategories(options: ListCategoriesOptions = {}) {
+    const take = Math.min(
+      Math.max(options.limit ?? MAX_CATEGORY_LIST_LIMIT, 1),
+      MAX_CATEGORY_LIST_LIMIT
+    );
     return prisma.category.findMany({
       where: {
         ...(options.contentType ? { contentType: options.contentType } : {}),
         ...(options.includeInactive ? {} : { isActive: true }),
       },
       orderBy: [{ contentType: "asc" }, { name: "asc" }],
+      take,
     });
   },
 

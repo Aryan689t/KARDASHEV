@@ -6,7 +6,7 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { QuestionPracticeRunner } from "@/components/practice/question-practice-runner";
 import { getPublishedQuestionBySlug } from "@/services/questions.service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface PracticeQuestionDetailPageProps {
   params: Promise<{ slug: string }>;

@@ -7,6 +7,7 @@ import { PracticeSection } from "@/components/home/practice-section";
 import { ResourcesSection } from "@/components/home/resources-section";
 import { UpdatesSection } from "@/components/home/updates-section";
 import { VideosSection } from "@/components/home/videos-section";
+import { HOMEPAGE_REVALIDATE_SECONDS } from "@/lib/cache";
 import { listPublishedArticles } from "@/services/articles.service";
 import { listPublishedQuestions } from "@/services/questions.service";
 import { listPublishedQuizzes } from "@/services/quizzes.service";
@@ -20,7 +21,7 @@ import type {
   VideoPreview,
 } from "@/types/content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 export const metadata: Metadata = {
   title: {
@@ -52,12 +53,30 @@ export default async function HomePage() {
     questionsRes,
     quizzesRes,
   ] = await Promise.allSettled([
-    listPublishedArticles({ page: 1, limit: 3 }),
-    listPublishedVideos({ page: 1, limit: 3 }),
-    listPublishedResources({ page: 1, limit: 3, sort: "latest" }),
-    listPublishedUpdates({ page: 1, limit: 3, sort: "latest" }),
-    listPublishedQuestions({ page: 1, limit: 1 }),
-    listPublishedQuizzes({ page: 1, limit: 1 }),
+    listPublishedArticles(
+      { page: 1, limit: 3 },
+      { revalidate: HOMEPAGE_REVALIDATE_SECONDS }
+    ),
+    listPublishedVideos(
+      { page: 1, limit: 3 },
+      { revalidate: HOMEPAGE_REVALIDATE_SECONDS }
+    ),
+    listPublishedResources(
+      { page: 1, limit: 3, sort: "latest" },
+      { revalidate: HOMEPAGE_REVALIDATE_SECONDS }
+    ),
+    listPublishedUpdates(
+      { page: 1, limit: 3, sort: "latest" },
+      { revalidate: HOMEPAGE_REVALIDATE_SECONDS }
+    ),
+    listPublishedQuestions(
+      { page: 1, limit: 1 },
+      { revalidate: HOMEPAGE_REVALIDATE_SECONDS }
+    ),
+    listPublishedQuizzes(
+      { page: 1, limit: 1 },
+      { revalidate: HOMEPAGE_REVALIDATE_SECONDS }
+    ),
   ]);
 
   const articlesUnavailable = articlesRes.status === "rejected";

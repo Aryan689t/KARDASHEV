@@ -11,7 +11,7 @@ import type { ArticleCategoryDto } from "@/types/articles";
 import type { ExamUpdatePreview } from "@/types/content";
 import type { PublishedUpdateSummaryDto } from "@/types/updates";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "UPSC & PCS Updates",

@@ -12,7 +12,7 @@ import type { ArticleCategoryDto } from "@/types/articles";
 import type { VideoPreview } from "@/types/content";
 import type { PublishedVideoSummaryDto } from "@/types/videos";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Video Lectures",

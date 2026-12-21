@@ -11,7 +11,7 @@ import {
 } from "@/services/updates.service";
 import type { ExamUpdatePreview } from "@/types/content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface UpdateDetailPageProps {
   params: Promise<{ slug: string }>;

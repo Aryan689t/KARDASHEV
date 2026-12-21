@@ -11,7 +11,7 @@ import {
 } from "@/services/resources.service";
 import type { ResourcePreview } from "@/types/content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface ResourceDetailPageProps {
   params: Promise<{ slug: string }>;

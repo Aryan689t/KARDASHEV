@@ -12,7 +12,7 @@ import {
 } from "@/services/videos.service";
 import type { VideoPreview } from "@/types/content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface VideoDetailPageProps {
   params: Promise<{ slug: string }>;

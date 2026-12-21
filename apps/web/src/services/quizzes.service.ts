@@ -1,3 +1,9 @@
+import {
+  CATEGORIES_REVALIDATE_SECONDS,
+  buildPublicFetchOptions,
+  type PublicCacheOptions,
+} from "@/lib/cache";
+import { triggerPublicRevalidation } from "@/lib/revalidate-client";
 import { getApiUrl } from "@/services/api-client";
 import type {
   ArticleCategoryDto,
@@ -47,18 +53,22 @@ function authHeaders(accessToken: string): HeadersInit {
 export async function listPublicQuizCategories(): Promise<
   ArticleCategoryDto[]
 > {
-  const res = await fetch(getApiUrl("/categories?contentType=quiz"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl("/categories?contentType=quiz"),
+    buildPublicFetchOptions("categories", undefined, CATEGORIES_REVALIDATE_SECONDS)
+  );
   return parseApiResponse<ArticleCategoryDto[]>(res);
 }
 
-export async function listPublishedQuizzes(params: {
-  page?: number;
-  limit?: number;
-  category?: string;
-  q?: string;
-}): Promise<PaginatedResult<PublishedQuizSummaryDto>> {
+export async function listPublishedQuizzes(
+  params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    q?: string;
+  },
+  cacheOptions?: PublicCacheOptions
+): Promise<PaginatedResult<PublishedQuizSummaryDto>> {
   const sp = new URLSearchParams();
   if (params.page) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
@@ -66,18 +76,21 @@ export async function listPublishedQuizzes(params: {
   if (params.q) sp.set("q", params.q);
 
   const qs = sp.toString();
-  const res = await fetch(getApiUrl(qs ? `/quizzes?${qs}` : "/quizzes"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(qs ? `/quizzes?${qs}` : "/quizzes"),
+    buildPublicFetchOptions("quizzes", cacheOptions)
+  );
   return parseApiResponse<PaginatedResult<PublishedQuizSummaryDto>>(res);
 }
 
 export async function getPublishedQuizBySlug(
-  slug: string
+  slug: string,
+  cacheOptions?: PublicCacheOptions
 ): Promise<PublishedQuizDetailDto | null> {
-  const res = await fetch(getApiUrl(`/quizzes/${encodeURIComponent(slug)}`), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(`/quizzes/${encodeURIComponent(slug)}`),
+    buildPublicFetchOptions("quizzes", cacheOptions)
+  );
   if (res.status === 404) {
     return null;
   }
@@ -107,7 +120,9 @@ export async function createAdminQuizCategory(
       contentType: "quiz",
     }),
   });
-  return parseApiResponse<ArticleCategoryDto>(res);
+  const data = await parseApiResponse<ArticleCategoryDto>(res);
+  void triggerPublicRevalidation(["categories"]);
+  return data;
 }
 
 export async function listAdminQuizzes(
@@ -190,7 +205,9 @@ export async function updateAdminQuiz(
     headers: authHeaders(accessToken),
     body: JSON.stringify(payload),
   });
-  return parseApiResponse<AdminQuizDto>(res);
+  const data = await parseApiResponse<AdminQuizDto>(res);
+  void triggerPublicRevalidation(["quizzes"]);
+  return data;
 }
 
 export async function publishAdminQuiz(
@@ -204,7 +221,9 @@ export async function publishAdminQuiz(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminQuizDto>(res);
+  const data = await parseApiResponse<AdminQuizDto>(res);
+  void triggerPublicRevalidation(["quizzes"]);
+  return data;
 }
 
 export async function unpublishAdminQuiz(
@@ -218,7 +237,9 @@ export async function unpublishAdminQuiz(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminQuizDto>(res);
+  const data = await parseApiResponse<AdminQuizDto>(res);
+  void triggerPublicRevalidation(["quizzes"]);
+  return data;
 }
 
 export async function deleteAdminQuiz(
@@ -230,6 +251,7 @@ export async function deleteAdminQuiz(
     headers: authHeaders(accessToken),
   });
   await parseApiResponse<{ deleted: boolean }>(res);
+  void triggerPublicRevalidation(["quizzes"]);
 }
 
 // Same-origin Next.js Route Handler proxies (HttpOnly cookies, zero raw token exposure in browser JS)

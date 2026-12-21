@@ -11,7 +11,7 @@ import {
 } from "@/services/articles.service";
 import type { ArticlePreview } from "@/types/content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface ArticleDetailPageProps {
   params: Promise<{ slug: string }>;

@@ -11,7 +11,7 @@ import type { ArticleCategoryDto } from "@/types/articles";
 import type { ResourcePreview } from "@/types/content";
 import type { ResourceFileType } from "@/types/resources";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Study Resources",

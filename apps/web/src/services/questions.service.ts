@@ -1,3 +1,9 @@
+import {
+  CATEGORIES_REVALIDATE_SECONDS,
+  buildPublicFetchOptions,
+  type PublicCacheOptions,
+} from "@/lib/cache";
+import { triggerPublicRevalidation } from "@/lib/revalidate-client";
 import { getApiUrl } from "@/services/api-client";
 import type {
   ArticleCategoryDto,
@@ -46,19 +52,23 @@ function authHeaders(accessToken: string): HeadersInit {
 export async function listPublicQuestionCategories(): Promise<
   ArticleCategoryDto[]
 > {
-  const res = await fetch(getApiUrl("/categories?contentType=question"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl("/categories?contentType=question"),
+    buildPublicFetchOptions("categories", undefined, CATEGORIES_REVALIDATE_SECONDS)
+  );
   return parseApiResponse<ArticleCategoryDto[]>(res);
 }
 
-export async function listPublishedQuestions(params: {
-  page?: number;
-  limit?: number;
-  category?: string;
-  difficulty?: QuestionDifficulty;
-  q?: string;
-}): Promise<PaginatedResult<PublicQuestionDto>> {
+export async function listPublishedQuestions(
+  params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    difficulty?: QuestionDifficulty;
+    q?: string;
+  },
+  cacheOptions?: PublicCacheOptions
+): Promise<PaginatedResult<PublicQuestionDto>> {
   const sp = new URLSearchParams();
   if (params.page) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
@@ -67,18 +77,21 @@ export async function listPublishedQuestions(params: {
   if (params.q) sp.set("q", params.q);
 
   const qs = sp.toString();
-  const res = await fetch(getApiUrl(qs ? `/questions?${qs}` : "/questions"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(qs ? `/questions?${qs}` : "/questions"),
+    buildPublicFetchOptions("questions", cacheOptions)
+  );
   return parseApiResponse<PaginatedResult<PublicQuestionDto>>(res);
 }
 
 export async function getPublishedQuestionBySlug(
-  slug: string
+  slug: string,
+  cacheOptions?: PublicCacheOptions
 ): Promise<PublicQuestionDto | null> {
-  const res = await fetch(getApiUrl(`/questions/${encodeURIComponent(slug)}`), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(`/questions/${encodeURIComponent(slug)}`),
+    buildPublicFetchOptions("questions", cacheOptions)
+  );
   if (res.status === 404) {
     return null;
   }
@@ -123,7 +136,9 @@ export async function createAdminQuestionCategory(
       contentType: "question",
     }),
   });
-  return parseApiResponse<ArticleCategoryDto>(res);
+  const data = await parseApiResponse<ArticleCategoryDto>(res);
+  void triggerPublicRevalidation(["categories"]);
+  return data;
 }
 
 export async function listAdminQuestions(
@@ -209,7 +224,9 @@ export async function updateAdminQuestion(
     headers: authHeaders(accessToken),
     body: JSON.stringify(payload),
   });
-  return parseApiResponse<AdminQuestionDto>(res);
+  const data = await parseApiResponse<AdminQuestionDto>(res);
+  void triggerPublicRevalidation(["questions", "quizzes"]);
+  return data;
 }
 
 export async function publishAdminQuestion(
@@ -223,7 +240,9 @@ export async function publishAdminQuestion(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminQuestionDto>(res);
+  const data = await parseApiResponse<AdminQuestionDto>(res);
+  void triggerPublicRevalidation(["questions", "quizzes"]);
+  return data;
 }
 
 export async function unpublishAdminQuestion(
@@ -237,7 +256,9 @@ export async function unpublishAdminQuestion(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminQuestionDto>(res);
+  const data = await parseApiResponse<AdminQuestionDto>(res);
+  void triggerPublicRevalidation(["questions", "quizzes"]);
+  return data;
 }
 
 export async function deleteAdminQuestion(
@@ -249,4 +270,5 @@ export async function deleteAdminQuestion(
     headers: authHeaders(accessToken),
   });
   await parseApiResponse<{ deleted: boolean }>(res);
+  void triggerPublicRevalidation(["questions", "quizzes"]);
 }

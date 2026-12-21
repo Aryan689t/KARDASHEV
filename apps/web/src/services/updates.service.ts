@@ -1,3 +1,9 @@
+import {
+  CATEGORIES_REVALIDATE_SECONDS,
+  buildPublicFetchOptions,
+  type PublicCacheOptions,
+} from "@/lib/cache";
+import { triggerPublicRevalidation } from "@/lib/revalidate-client";
 import { getApiUrl } from "@/services/api-client";
 import type {
   ArticleCategoryDto,
@@ -45,19 +51,23 @@ function authHeaders(accessToken: string): HeadersInit {
 export async function listPublicUpdateCategories(): Promise<
   ArticleCategoryDto[]
 > {
-  const res = await fetch(getApiUrl("/categories?contentType=update"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl("/categories?contentType=update"),
+    buildPublicFetchOptions("categories", undefined, CATEGORIES_REVALIDATE_SECONDS)
+  );
   return parseApiResponse<ArticleCategoryDto[]>(res);
 }
 
-export async function listPublishedUpdates(params: {
-  page?: number;
-  limit?: number;
-  category?: string;
-  q?: string;
-  sort?: "latest" | "older";
-}): Promise<PaginatedResult<PublishedUpdateSummaryDto>> {
+export async function listPublishedUpdates(
+  params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    q?: string;
+    sort?: "latest" | "older";
+  },
+  cacheOptions?: PublicCacheOptions
+): Promise<PaginatedResult<PublishedUpdateSummaryDto>> {
   const sp = new URLSearchParams();
   if (params.page) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
@@ -66,18 +76,21 @@ export async function listPublishedUpdates(params: {
   if (params.sort) sp.set("sort", params.sort);
 
   const qs = sp.toString();
-  const res = await fetch(getApiUrl(qs ? `/updates?${qs}` : "/updates"), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(qs ? `/updates?${qs}` : "/updates"),
+    buildPublicFetchOptions("updates", cacheOptions)
+  );
   return parseApiResponse<PaginatedResult<PublishedUpdateSummaryDto>>(res);
 }
 
 export async function getPublishedUpdateBySlug(
-  slug: string
+  slug: string,
+  cacheOptions?: PublicCacheOptions
 ): Promise<PublishedUpdateDetailDto | null> {
-  const res = await fetch(getApiUrl(`/updates/${encodeURIComponent(slug)}`), {
-    cache: "no-store",
-  });
+  const res = await fetch(
+    getApiUrl(`/updates/${encodeURIComponent(slug)}`),
+    buildPublicFetchOptions("updates", cacheOptions)
+  );
   if (res.status === 404) {
     return null;
   }
@@ -107,7 +120,9 @@ export async function createAdminUpdateCategory(
       contentType: "update",
     }),
   });
-  return parseApiResponse<ArticleCategoryDto>(res);
+  const data = await parseApiResponse<ArticleCategoryDto>(res);
+  void triggerPublicRevalidation(["categories"]);
+  return data;
 }
 
 export async function listAdminUpdates(
@@ -187,7 +202,9 @@ export async function updateAdminUpdate(
     headers: authHeaders(accessToken),
     body: JSON.stringify(payload),
   });
-  return parseApiResponse<AdminUpdateDto>(res);
+  const data = await parseApiResponse<AdminUpdateDto>(res);
+  void triggerPublicRevalidation(["updates"]);
+  return data;
 }
 
 export async function publishAdminUpdate(
@@ -201,7 +218,9 @@ export async function publishAdminUpdate(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminUpdateDto>(res);
+  const data = await parseApiResponse<AdminUpdateDto>(res);
+  void triggerPublicRevalidation(["updates"]);
+  return data;
 }
 
 export async function unpublishAdminUpdate(
@@ -215,7 +234,9 @@ export async function unpublishAdminUpdate(
       headers: authHeaders(accessToken),
     }
   );
-  return parseApiResponse<AdminUpdateDto>(res);
+  const data = await parseApiResponse<AdminUpdateDto>(res);
+  void triggerPublicRevalidation(["updates"]);
+  return data;
 }
 
 export async function deleteAdminUpdate(
@@ -227,4 +248,5 @@ export async function deleteAdminUpdate(
     headers: authHeaders(accessToken),
   });
   await parseApiResponse<{ deleted: boolean }>(res);
+  void triggerPublicRevalidation(["updates"]);
 }
