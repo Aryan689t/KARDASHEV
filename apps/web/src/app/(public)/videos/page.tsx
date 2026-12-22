@@ -3,6 +3,7 @@ import Link from "next/link";
 import { VideoCard } from "@/components/cards/video-card";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { LazyYouTubeEmbed } from "@/components/videos/lazy-youtube-embed";
+import { RetryButton } from "@/components/videos/retry-button";
 import { VideoFilters } from "@/components/videos/video-filters";
 import {
   listPublicVideoCategories,
@@ -62,29 +63,24 @@ export default async function VideosPage({ searchParams }: VideosPageProps) {
       ? Math.floor(parsedPage)
       : 1;
 
-  let categories: ArticleCategoryDto[] = [];
-  let videos: PublishedVideoSummaryDto[] = [];
-  let totalPages = 1;
-  let backendUnavailable = false;
+  const [catRes, videoRes] = await Promise.allSettled([
+    listPublicVideoCategories(),
+    listPublishedVideos({
+      page: currentPage,
+      limit: PAGE_SIZE,
+      category: activeCategorySlug,
+      q: activeQuery,
+      sort: "latest",
+    }),
+  ]);
 
-  try {
-    const [catRes, videoRes] = await Promise.all([
-      listPublicVideoCategories(),
-      listPublishedVideos({
-        page: currentPage,
-        limit: PAGE_SIZE,
-        category: activeCategorySlug,
-        q: activeQuery,
-        sort: "latest",
-      }),
-    ]);
-
-    categories = catRes;
-    videos = videoRes.items;
-    totalPages = videoRes.pagination.totalPages;
-  } catch {
-    backendUnavailable = true;
-  }
+  const categories: ArticleCategoryDto[] =
+    catRes.status === "fulfilled" ? catRes.value : [];
+  const backendUnavailable = videoRes.status === "rejected";
+  const videos: PublishedVideoSummaryDto[] =
+    videoRes.status === "fulfilled" ? videoRes.value.items : [];
+  const totalPages =
+    videoRes.status === "fulfilled" ? videoRes.value.pagination.totalPages : 1;
 
   const isDefaultFirstPage =
     currentPage === 1 && !activeCategorySlug && !activeQuery;
@@ -94,140 +90,157 @@ export default async function VideosPage({ searchParams }: VideosPageProps) {
   const cards = gridVideos.map(toVideoPreview);
 
   return (
-    <div className="bg-kardashev-white py-10 md:py-14">
-      <div className="container-page space-y-10">
-        <div className="space-y-4">
+    <>
+      <section className="border-b border-kardashev-black/10 bg-kardashev-offwhite">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20">
           <Breadcrumbs
             items={[{ label: "Home", href: "/" }, { label: "Videos" }]}
           />
-          <header className="max-w-3xl space-y-3">
-            <h1 className="font-display text-3xl font-bold tracking-tight text-kardashev-black md:text-4xl">
+
+          <div className="mt-8 max-w-3xl">
+            <p className="font-serif text-lg italic text-[#595959]">
+              Recorded Sessions &amp; Lectures
+            </p>
+            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-kardashev-black sm:text-5xl">
               Video Lectures
             </h1>
-            <p className="text-base leading-relaxed text-[#595959]">
+            <p className="mt-4 text-base leading-relaxed text-[#595959] sm:text-lg">
               Structured concept lectures, current affairs breakdowns, and
               strategy sessions by Satender Sir.
             </p>
-          </header>
+          </div>
+
+          <div className="mt-8">
+            <VideoFilters
+              categories={categories}
+              activeCategorySlug={activeCategorySlug}
+              activeQuery={activeQuery}
+            />
+          </div>
         </div>
+      </section>
 
-        <VideoFilters
-          categories={categories}
-          activeCategorySlug={activeCategorySlug}
-          activeQuery={activeQuery}
-        />
-
-        {backendUnavailable ? (
-          <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-8 text-center">
-            <p className="text-sm font-medium text-kardashev-black">
-              Video lectures could not be loaded right now.
-            </p>
-            <p className="mt-1 text-sm text-[#595959]">
-              Please try again shortly.
-            </p>
-          </div>
-        ) : videos.length === 0 ? (
-          <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-8 text-center">
-            <p className="text-sm font-medium text-kardashev-black">
-              No published video lectures match your selection.
-            </p>
-            {(activeCategorySlug || activeQuery) && (
-              <Link
-                href="/videos"
-                className="mt-4 inline-block text-sm font-medium text-kardashev-blue hover:underline"
-              >
-                Clear filters and view all videos
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-10">
-            {featuredVideo && (
-              <section aria-labelledby="featured-video-heading" className="space-y-4">
-                <div className="grid gap-6 border border-kardashev-black/15 bg-kardashev-offwhite p-5 lg:grid-cols-12 lg:items-center lg:p-6">
-                  <div className="lg:col-span-7">
-                    <LazyYouTubeEmbed
-                      title={featuredVideo.title}
-                      youtubeVideoId={featuredVideo.youtubeVideoId}
-                      youtubeUrl={`https://www.youtube.com/watch?v=${featuredVideo.youtubeVideoId}`}
-                      category={featuredVideo.categories[0]?.category.name}
-                    />
-                  </div>
-                  <div className="space-y-3 lg:col-span-5">
-                    <p className="text-xs font-medium uppercase tracking-widest text-kardashev-blue">
-                      Latest Lecture
-                    </p>
-                    <h2
-                      id="featured-video-heading"
-                      className="font-display text-2xl font-semibold tracking-tight text-kardashev-black"
-                    >
-                      {featuredVideo.title}
-                    </h2>
-                    {featuredVideo.description && (
-                      <p className="line-clamp-3 text-sm leading-relaxed text-[#595959]">
-                        {featuredVideo.description}
+      <section className="bg-kardashev-white">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+          {backendUnavailable ? (
+            <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-8 text-center sm:p-10">
+              <p className="font-display text-lg font-semibold text-kardashev-black">
+                Video lectures could not be loaded right now.
+              </p>
+              <p className="mt-2 text-sm text-[#595959]">
+                Please try again shortly.
+              </p>
+              <RetryButton />
+            </div>
+          ) : videos.length === 0 ? (
+            <div className="border border-kardashev-black/15 bg-kardashev-offwhite p-8 text-center sm:p-10">
+              <p className="font-display text-lg font-semibold text-kardashev-black">
+                No published video lectures match your selection.
+              </p>
+              <p className="mt-2 text-sm text-[#595959]">
+                Try clearing your search or selecting another lecture category.
+              </p>
+              {(activeCategorySlug || activeQuery) && (
+                <Link
+                  href="/videos"
+                  className="mt-6 inline-block border border-kardashev-black px-4 py-2 text-sm font-medium text-kardashev-black transition-colors hover:bg-kardashev-black hover:text-kardashev-white"
+                >
+                  Clear filters and view all videos
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-10">
+              {featuredVideo && (
+                <section
+                  aria-labelledby="featured-video-heading"
+                  className="space-y-4"
+                >
+                  <div className="grid gap-6 border border-kardashev-black/15 bg-kardashev-offwhite p-5 lg:grid-cols-12 lg:items-center lg:p-6">
+                    <div className="lg:col-span-7">
+                      <LazyYouTubeEmbed
+                        title={featuredVideo.title}
+                        youtubeVideoId={featuredVideo.youtubeVideoId}
+                        youtubeUrl={`https://www.youtube.com/watch?v=${featuredVideo.youtubeVideoId}`}
+                        category={featuredVideo.categories[0]?.category.name}
+                      />
+                    </div>
+                    <div className="space-y-3 lg:col-span-5">
+                      <p className="text-xs font-medium uppercase tracking-widest text-[#595959]">
+                        Latest Lecture
                       </p>
-                    )}
-                    <div className="pt-2">
-                      <Link
-                        href={`/videos/${featuredVideo.slug}`}
-                        className="inline-flex items-center text-sm font-medium text-kardashev-black underline underline-offset-4 hover:text-kardashev-blue"
+                      <h2
+                        id="featured-video-heading"
+                        className="font-display text-2xl font-semibold tracking-tight text-kardashev-black"
                       >
-                        Open lecture notes &amp; details →
-                      </Link>
+                        {featuredVideo.title}
+                      </h2>
+                      {featuredVideo.description && (
+                        <p className="line-clamp-3 text-sm leading-relaxed text-[#595959]">
+                          {featuredVideo.description}
+                        </p>
+                      )}
+                      <div className="pt-2">
+                        <Link
+                          href={`/videos/${featuredVideo.slug}`}
+                          className="inline-flex items-center text-sm font-medium text-kardashev-black underline underline-offset-4 hover:text-[#595959]"
+                        >
+                          Open lecture notes &amp; details →
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </section>
-            )}
+                </section>
+              )}
 
-            {cards.length > 0 && (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {cards.map((video) => (
-                  <VideoCard key={video.slug} video={video} />
-                ))}
-              </div>
-            )}
-
-            {totalPages > 1 && (
-              <nav
-                aria-label="Videos pagination"
-                className="flex items-center justify-between border-t border-kardashev-black/10 pt-6"
-              >
-                <span className="text-xs text-[#595959]">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <div className="flex items-center gap-2">
-                  {currentPage > 1 && (
-                    <Link
-                      href={buildPageUrl({
-                        category: activeCategorySlug,
-                        q: activeQuery,
-                        page: currentPage - 1,
-                      })}
-                      className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
-                    >
-                      Previous
-                    </Link>
-                  )}
-                  {currentPage < totalPages && (
-                    <Link
-                      href={buildPageUrl({
-                        category: activeCategorySlug,
-                        q: activeQuery,
-                        page: currentPage + 1,
-                      })}
-                      className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
-                    >
-                      Next
-                    </Link>
-                  )}
+              {cards.length > 0 && (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {cards.map((video) => (
+                    <VideoCard key={video.slug} video={video} />
+                  ))}
                 </div>
-              </nav>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+              )}
+
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Videos pagination"
+                  className="flex items-center justify-between border-t border-kardashev-black/10 pt-6"
+                >
+                  <span className="text-xs text-[#595959]">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {currentPage > 1 && (
+                      <Link
+                        href={buildPageUrl({
+                          category: activeCategorySlug,
+                          q: activeQuery,
+                          page: currentPage - 1,
+                        })}
+                        className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
+                      >
+                        Previous
+                      </Link>
+                    )}
+                    {currentPage < totalPages && (
+                      <Link
+                        href={buildPageUrl({
+                          category: activeCategorySlug,
+                          q: activeQuery,
+                          page: currentPage + 1,
+                        })}
+                        className="border border-kardashev-black/20 px-3 py-1.5 text-xs font-medium text-kardashev-black hover:bg-kardashev-offwhite"
+                      >
+                        Next
+                      </Link>
+                    )}
+                  </div>
+                </nav>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
