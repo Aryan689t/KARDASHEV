@@ -24,9 +24,9 @@ import { videoRouter } from "./routes/video.routes";
 export function createApp(limiters?: Partial<RateLimiters>) {
   const app = express();
 
-  // Trust a single reverse-proxy hop (e.g., Render load balancer) so req.ip
-  // resolves to the client IP without trusting arbitrary client-spoofed hops.
-  app.set("trust proxy", 1);
+  // Trust 3 reverse-proxy hops (Cloudflare edge + 2 Render load-balancer hops)
+  // so req.ip resolves to the original client IP without trusting spoofed leftmost hops.
+  app.set("trust proxy", 3);
   app.disable("x-powered-by");
   app.use(
     helmet({
