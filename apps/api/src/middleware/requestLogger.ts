@@ -27,6 +27,7 @@ export function requestLogger(
   }
 
   const start = Date.now();
+  const requestPath = req.path;
   res.on("finish", () => {
     const durationMs = Date.now() - start;
     // Emit structured JSON logs without query strings, bodies, or auth headers
@@ -37,7 +38,7 @@ export function requestLogger(
         service: "kardashev-api",
         requestId,
         method: req.method,
-        path: req.path,
+        path: requestPath,
         statusCode: res.statusCode,
         durationMs,
       })
