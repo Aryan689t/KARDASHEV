@@ -1,9 +1,13 @@
-import type { Request, Response } from "express";
+import crypto from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
 import {
   ipKeyGenerator,
   rateLimit,
   type RateLimitRequestHandler,
 } from "express-rate-limit";
+
+const PROCESS_INSTANCE_ID = crypto.randomUUID();
+let warnedMissingDiagnosticSecret = false;
 
 /**
  * NOTE: Uses express-rate-limit's default in-memory store, which is scoped
@@ -15,6 +19,18 @@ import {
 function resolveIpKey(req: Request): string {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   return ipKeyGenerator(ip);
+}
+
+function hashIpKey(ipKey: string, secret: string): string {
+  return crypto
+    .createHmac("sha256", secret)
+    .update(ipKey)
+    .digest("hex")
+    .slice(0, 16);
+}
+
+function isHealthPath(reqPath: string): boolean {
+  return reqPath === "/health" || reqPath.startsWith("/health/");
 }
 
 function resolveAdminUserKey(req: Request): string {
@@ -62,12 +78,65 @@ export function createRateLimiters(overrides?: {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: resolveIpKey,
-    skip: (req) =>
-      req.path === "/health" || req.path.startsWith("/health/"),
+    skip: (req) => isHealthPath(req.path),
     handler: buildRateLimitHandler(
       "Too many requests. Please wait a minute before trying again."
     ),
   });
+
+  const wrappedPublicApiLimiter: RateLimitRequestHandler = Object.assign(
+    (req: Request, res: Response, next: NextFunction) => {
+      if (
+        process.env.ENABLE_RATE_LIMIT_DIAGNOSTIC === "true" &&
+        process.env.NODE_ENV !== "test" &&
+        !isHealthPath(req.path)
+      ) {
+        const diagnosticSecret =
+          process.env.RATE_LIMIT_DIAGNOSTIC_SECRET?.trim();
+        if (!diagnosticSecret) {
+          if (!warnedMissingDiagnosticSecret) {
+            warnedMissingDiagnosticSecret = true;
+            console.warn(
+              JSON.stringify({
+                level: "warn",
+                timestamp: new Date().toISOString(),
+                service: "kardashev-api",
+                event: "rate_limit_diagnostic_disabled",
+                processId: PROCESS_INSTANCE_ID,
+                message:
+                  "RATE_LIMIT_DIAGNOSTIC_SECRET is missing; disabling rate-limit diagnostic logging.",
+              })
+            );
+          }
+        } else {
+          const ipKeyHash = hashIpKey(resolveIpKey(req), diagnosticSecret);
+          const renderInstanceId = process.env.RENDER_INSTANCE_ID
+            ? process.env.RENDER_INSTANCE_ID.slice(0, 12)
+            : undefined;
+
+          res.on("finish", () => {
+            console.log(
+              JSON.stringify({
+                level: "info",
+                timestamp: new Date().toISOString(),
+                service: "kardashev-api",
+                event: "rate_limit_diagnostic",
+                processId: PROCESS_INSTANCE_ID,
+                ...(renderInstanceId ? { renderInstanceId } : {}),
+                ipKeyHash,
+                rateLimitRemaining:
+                  res.getHeader("ratelimit-remaining") ?? null,
+                statusCode: res.statusCode,
+              })
+            );
+          });
+        }
+      }
+
+      return publicApiLimiter(req, res, next);
+    },
+    publicApiLimiter
+  );
 
   const quizAttemptLimiter = rateLimit({
     windowMs: 60_000, // 1 minute
@@ -136,7 +205,7 @@ export function createRateLimiters(overrides?: {
   });
 
   return {
-    publicApiLimiter,
+    publicApiLimiter: wrappedPublicApiLimiter,
     quizAttemptLimiter,
     authMeLimiter,
     pdfUploadLimiter,
