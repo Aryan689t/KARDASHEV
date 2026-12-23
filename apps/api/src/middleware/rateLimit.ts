@@ -29,6 +29,43 @@ function hashIpKey(ipKey: string, secret: string): string {
     .slice(0, 16);
 }
 
+function hashOptionalIp(
+  value: string | undefined,
+  secret: string
+): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === "undefined" || trimmed === "unknown") {
+    return null;
+  }
+  return hashIpKey(trimmed, secret);
+}
+
+function getSingleHeader(
+  value: string | string[] | undefined
+): string | undefined {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    return value[0];
+  }
+  return undefined;
+}
+
+function hashForwardedFor(
+  value: string | string[] | undefined,
+  secret: string
+): string[] {
+  const raw = Array.isArray(value) ? value.join(",") : value;
+  if (!raw) {
+    return [];
+  }
+  return raw
+    .split(",")
+    .map((entry) => hashOptionalIp(entry, secret))
+    .filter((hashed): hashed is string => hashed !== null);
+}
+
 function isHealthPath(reqPath: string): boolean {
   return reqPath === "/health" || reqPath.startsWith("/health/");
 }
@@ -88,6 +125,7 @@ export function createRateLimiters(overrides?: {
     (req: Request, res: Response, next: NextFunction) => {
       if (
         process.env.ENABLE_RATE_LIMIT_DIAGNOSTIC === "true" &&
+        process.env.RATE_LIMIT_DIAGNOSTIC_ENV === "staging" &&
         process.env.NODE_ENV !== "test" &&
         !isHealthPath(req.path)
       ) {
@@ -109,7 +147,28 @@ export function createRateLimiters(overrides?: {
             );
           }
         } else {
-          const ipKeyHash = hashIpKey(resolveIpKey(req), diagnosticSecret);
+          const hasIp = Boolean(req.ip || req.socket.remoteAddress);
+          const rateLimitKeyHash = hasIp
+            ? hashIpKey(resolveIpKey(req), diagnosticSecret)
+            : null;
+          const reqIpHash = hashOptionalIp(req.ip, diagnosticSecret);
+          const remoteAddressHash = hashOptionalIp(
+            req.socket.remoteAddress,
+            diagnosticSecret
+          );
+          const xForwardedForHashes = hashForwardedFor(
+            req.headers["x-forwarded-for"],
+            diagnosticSecret
+          );
+          const cfConnectingIpHash = hashOptionalIp(
+            getSingleHeader(req.headers["cf-connecting-ip"]),
+            diagnosticSecret
+          );
+          const xRealIpHash = hashOptionalIp(
+            getSingleHeader(req.headers["x-real-ip"]),
+            diagnosticSecret
+          );
+          const trustProxy = req.app.get("trust proxy") as unknown;
           const renderInstanceId = process.env.RENDER_INSTANCE_ID
             ? process.env.RENDER_INSTANCE_ID.slice(0, 12)
             : undefined;
@@ -123,7 +182,13 @@ export function createRateLimiters(overrides?: {
                 event: "rate_limit_diagnostic",
                 processId: PROCESS_INSTANCE_ID,
                 ...(renderInstanceId ? { renderInstanceId } : {}),
-                ipKeyHash,
+                trustProxy,
+                rateLimitKeyHash,
+                reqIpHash,
+                remoteAddressHash,
+                xForwardedForHashes,
+                cfConnectingIpHash,
+                xRealIpHash,
                 rateLimitRemaining:
                   res.getHeader("ratelimit-remaining") ?? null,
                 statusCode: res.statusCode,
