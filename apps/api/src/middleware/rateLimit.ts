@@ -1,13 +1,9 @@
-import crypto from "node:crypto";
-import type { NextFunction, Request, Response } from "express";
+import type { Request, Response } from "express";
 import {
   ipKeyGenerator,
   rateLimit,
   type RateLimitRequestHandler,
 } from "express-rate-limit";
-
-const PROCESS_INSTANCE_ID = crypto.randomUUID();
-let warnedMissingDiagnosticSecret = false;
 
 /**
  * NOTE: Uses express-rate-limit's default in-memory store, which is scoped
@@ -19,55 +15,6 @@ let warnedMissingDiagnosticSecret = false;
 function resolveIpKey(req: Request): string {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   return ipKeyGenerator(ip);
-}
-
-function hashIpKey(ipKey: string, secret: string): string {
-  return crypto
-    .createHmac("sha256", secret)
-    .update(ipKey)
-    .digest("hex")
-    .slice(0, 16);
-}
-
-function hashOptionalIp(
-  value: string | undefined,
-  secret: string
-): string | null {
-  const trimmed = value?.trim();
-  if (!trimmed || trimmed === "undefined" || trimmed === "unknown") {
-    return null;
-  }
-  return hashIpKey(trimmed, secret);
-}
-
-function getSingleHeader(
-  value: string | string[] | undefined
-): string | undefined {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (Array.isArray(value) && value.length > 0) {
-    return value[0];
-  }
-  return undefined;
-}
-
-function hashForwardedFor(
-  value: string | string[] | undefined,
-  secret: string
-): string[] {
-  const raw = Array.isArray(value) ? value.join(",") : value;
-  if (!raw) {
-    return [];
-  }
-  return raw
-    .split(",")
-    .map((entry) => hashOptionalIp(entry, secret))
-    .filter((hashed): hashed is string => hashed !== null);
-}
-
-function isHealthPath(reqPath: string): boolean {
-  return reqPath === "/health" || reqPath.startsWith("/health/");
 }
 
 function resolveAdminUserKey(req: Request): string {
@@ -115,93 +62,12 @@ export function createRateLimiters(overrides?: {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: resolveIpKey,
-    skip: (req) => isHealthPath(req.path),
+    skip: (req) =>
+      req.path === "/health" || req.path.startsWith("/health/"),
     handler: buildRateLimitHandler(
       "Too many requests. Please wait a minute before trying again."
     ),
   });
-
-  const wrappedPublicApiLimiter: RateLimitRequestHandler = Object.assign(
-    (req: Request, res: Response, next: NextFunction) => {
-      if (
-        process.env.ENABLE_RATE_LIMIT_DIAGNOSTIC === "true" &&
-        process.env.RATE_LIMIT_DIAGNOSTIC_ENV === "staging" &&
-        process.env.NODE_ENV !== "test" &&
-        !isHealthPath(req.path)
-      ) {
-        const diagnosticSecret =
-          process.env.RATE_LIMIT_DIAGNOSTIC_SECRET?.trim();
-        if (!diagnosticSecret) {
-          if (!warnedMissingDiagnosticSecret) {
-            warnedMissingDiagnosticSecret = true;
-            console.warn(
-              JSON.stringify({
-                level: "warn",
-                timestamp: new Date().toISOString(),
-                service: "kardashev-api",
-                event: "rate_limit_diagnostic_disabled",
-                processId: PROCESS_INSTANCE_ID,
-                message:
-                  "RATE_LIMIT_DIAGNOSTIC_SECRET is missing; disabling rate-limit diagnostic logging.",
-              })
-            );
-          }
-        } else {
-          const hasIp = Boolean(req.ip || req.socket.remoteAddress);
-          const rateLimitKeyHash = hasIp
-            ? hashIpKey(resolveIpKey(req), diagnosticSecret)
-            : null;
-          const reqIpHash = hashOptionalIp(req.ip, diagnosticSecret);
-          const remoteAddressHash = hashOptionalIp(
-            req.socket.remoteAddress,
-            diagnosticSecret
-          );
-          const xForwardedForHashes = hashForwardedFor(
-            req.headers["x-forwarded-for"],
-            diagnosticSecret
-          );
-          const cfConnectingIpHash = hashOptionalIp(
-            getSingleHeader(req.headers["cf-connecting-ip"]),
-            diagnosticSecret
-          );
-          const xRealIpHash = hashOptionalIp(
-            getSingleHeader(req.headers["x-real-ip"]),
-            diagnosticSecret
-          );
-          const trustProxy = req.app.get("trust proxy") as unknown;
-          const renderInstanceId = process.env.RENDER_INSTANCE_ID
-            ? process.env.RENDER_INSTANCE_ID.slice(0, 12)
-            : undefined;
-
-          res.on("finish", () => {
-            console.log(
-              JSON.stringify({
-                level: "info",
-                timestamp: new Date().toISOString(),
-                service: "kardashev-api",
-                event: "rate_limit_diagnostic",
-                processId: PROCESS_INSTANCE_ID,
-                ...(renderInstanceId ? { renderInstanceId } : {}),
-                trustProxy,
-                rateLimitKeyHash,
-                reqIpHash,
-                remoteAddressHash,
-                xForwardedForHashes,
-                cfConnectingIpHash,
-                xRealIpHash,
-                rateLimitRemaining:
-                  res.getHeader("ratelimit-remaining") ?? null,
-                statusCode: res.statusCode,
-              })
-            );
-          });
-        }
-      }
-
-      return publicApiLimiter(req, res, next);
-    },
-    publicApiLimiter
-  );
 
   const quizAttemptLimiter = rateLimit({
     windowMs: 60_000, // 1 minute
@@ -270,7 +136,7 @@ export function createRateLimiters(overrides?: {
   });
 
   return {
-    publicApiLimiter: wrappedPublicApiLimiter,
+    publicApiLimiter,
     quizAttemptLimiter,
     authMeLimiter,
     pdfUploadLimiter,

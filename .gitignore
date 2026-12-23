@@ -33,3 +33,9 @@ Thumbs.db
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local staging environment
+/apps/web/.env.staging
+
+# Staging environment
+/.env.staging
