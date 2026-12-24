@@ -237,11 +237,12 @@ export interface BackendErrorContext {
 export function captureBackendException(
   error: unknown,
   context?: BackendErrorContext
-): void {
+): string | undefined {
   if (!sentryInitialized) {
-    return;
+    return undefined;
   }
 
+  let eventId: string | undefined;
   Sentry.withScope((scope) => {
     if (context?.requestId) {
       scope.setTag("requestId", context.requestId);
@@ -255,6 +256,16 @@ export function captureBackendException(
     if (context?.statusCode !== undefined) {
       scope.setExtra("statusCode", context.statusCode);
     }
-    Sentry.captureException(error);
+    eventId = Sentry.captureException(error);
   });
+
+  return eventId;
+}
+
+export async function flushBackendSentry(timeoutMs = 3000): Promise<boolean> {
+  if (!sentryInitialized) {
+    return false;
+  }
+
+  return Sentry.flush(timeoutMs);
 }

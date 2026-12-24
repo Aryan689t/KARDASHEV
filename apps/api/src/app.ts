@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { corsOptions } from "./config/cors";
+import { env } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFoundHandler } from "./middleware/notFoundHandler";
 import {
@@ -18,6 +19,7 @@ import { healthRouter } from "./routes/health.routes";
 import { questionRouter } from "./routes/question.routes";
 import { quizRouter } from "./routes/quiz.routes";
 import { resourceRouter } from "./routes/resource.routes";
+import { createStagingSentryCheckRouter } from "./routes/stagingSentryCheck.routes";
 import { updateRouter } from "./routes/update.routes";
 import { videoRouter } from "./routes/video.routes";
 
@@ -49,6 +51,10 @@ export function createApp(limiters?: Partial<RateLimiters>) {
   app.use("/api/v1/resources", resourceRouter);
   app.use("/api/v1/updates", updateRouter);
   app.use("/api/v1/videos", videoRouter);
+
+  if (env.SENTRY_ENVIRONMENT === "staging") {
+    app.use("/api/v1/internal", createStagingSentryCheckRouter());
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
