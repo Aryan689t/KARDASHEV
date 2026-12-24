@@ -1,3 +1,13 @@
+/**
+ * Rate-limit middleware configuration.
+ *
+ * - Uses express-rate-limit's default in-memory MemoryStore, which assumes a
+ *   single Render API instance; introduce a shared store (e.g. Redis) before
+ *   scaling horizontally across multiple instances.
+ * - IP-keyed limiters rely on Express `trust proxy = 3` (Cloudflare edge +
+ *   2 Render load-balancer hops) in `app.ts` so `req.ip` resolves to the
+ *   original client IP without trusting spoofed leftmost hops.
+ */
 import type { Request, Response } from "express";
 import {
   ipKeyGenerator,
