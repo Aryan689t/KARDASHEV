@@ -80,6 +80,20 @@ flowchart LR
 - Active student downloads from Supabase Storage (`study-resources`) and `ResourceVersion` history are **unaffected** by a Cloudflare R2 outage.
 - Backup jobs retry transient errors (3 attempts with exponential backoff) and report `partial`/`failed` status to Sentry. Re-run `POST /api/v1/backups/run` once the provider recovers.
 
+### D2. Automated PostgreSQL `pg_dump` Strategy (Supabase Free Plan)
+Supabase Free tier does not provide automated daily snapshots or PITR. Until upgraded to Supabase Pro, automated database backups require an external scheduled runner (e.g., Render Cron Job or GitHub Actions schedule) with encrypted object storage:
+1. **Dump Command (no credentials logged):**
+   - Use `DIRECT_URL` (never `DATABASE_URL` transaction pooler if applicable; never echo or log the URL):
+     `pg_dump "$DIRECT_URL" --format=custom --no-owner --no-privileges --file=kardashev.dump`
+2. **Client-Side Encryption & Upload:**
+   - Encrypt the dump before upload (e.g., `age -r "$BACKUP_AGE_PUBLIC_KEY" -o kardashev.dump.age kardashev.dump` or OpenSSL AES-256-GCM) and upload to a dedicated R2 prefix (`db-backups/YYYY-MM-DD/kardashev.dump.age`).
+   - Delete local `.dump` and `.dump.age` files immediately after upload.
+3. **Retention & Rotation:**
+   - Keep daily backups for `30` days (matching `BACKUP_RETENTION_DAYS`) and monthly snapshots for `6` months via R2 lifecycle rules.
+4. **Safety & External Prerequisites:**
+   - **Never** run `pg_restore` against production `DATABASE_URL` or `DIRECT_URL`. Always restore into an isolated staging/scratch database first (`pg_restore --clean --if-exists --no-owner --dbname="$STAGING_TEST_DB_URL"`).
+   - **Operational Status:** **NOT OPERATIONAL** until Cloudflare R2 credentials (`BACKUP_*`), encryption keypair (`BACKUP_AGE_*`), and a scheduled cron runner are provisioned and a staging restore drill is completed.
+
 ### E. PostgreSQL Database Recovery (Staging-First)
 1. **Never** blindly restore an older snapshot over live production.
 2. Restore the Supabase automated backup / PITR snapshot (or encrypted `pg_dump`) into a **staging/temporary database** first.
