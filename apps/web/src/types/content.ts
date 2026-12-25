@@ -34,6 +34,7 @@ export interface VideoPreview {
   title: string;
   category: string;
   duration?: string;
+  youtubeVideoId?: string;
   youtubeUrl: string;
 }
 

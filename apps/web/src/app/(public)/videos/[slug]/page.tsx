@@ -83,6 +83,7 @@ export default async function VideoDetailPage({
         slug: item.slug,
         title: item.title,
         category: item.categories[0]?.category.name ?? "Video Lecture",
+        youtubeVideoId: item.youtubeVideoId,
         youtubeUrl: `https://www.youtube.com/watch?v=${item.youtubeVideoId}`,
       }));
   } catch {
