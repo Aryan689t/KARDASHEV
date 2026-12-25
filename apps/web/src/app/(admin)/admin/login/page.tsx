@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
+import { BackendWakeupCard } from "@/components/admin/backend-wakeup-card";
 
 export const metadata: Metadata = {
   title: "Admin Sign In",
@@ -27,6 +28,8 @@ export default function AdminLoginPage() {
 
         <AdminLoginForm />
       </div>
+
+      <BackendWakeupCard />
 
       <p className="mt-6 text-center text-xs text-[#595959]">
         <Link href="/" className="underline-offset-4 hover:underline">
